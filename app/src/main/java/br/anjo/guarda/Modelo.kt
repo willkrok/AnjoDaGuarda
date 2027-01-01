@@ -9,8 +9,10 @@ import java.net.URL
 
 /** Baixa o "cérebro" (modelo Whisper em inglês) uma única vez e guarda no celular. */
 object Modelo {
-    private const val NOME = "ggml-tiny.en-q5_1.bin"
-    private const val TAMANHO = 32166155L
+    // base.en: mais preciso que o tiny, um pouco mais pesado (57 MB)
+    private const val NOME = "ggml-base.en-q5_1.bin"
+    private const val TAMANHO = 59721011L
+    private const val ANTIGO = "ggml-tiny.en-q5_1.bin"
     private const val URL_MODELO = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$NOME"
 
     @Volatile var baixando = false
@@ -48,6 +50,7 @@ object Modelo {
                     }
                 }
                 ok = parcial.length() == TAMANHO && parcial.renameTo(arquivo(c))
+                if (ok) File(c.filesDir, ANTIGO).delete() // apaga o modelo antigo (tiny)
             } catch (_: Exception) {
             } finally {
                 if (!ok) parcial.delete()

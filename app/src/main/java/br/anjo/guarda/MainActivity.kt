@@ -84,7 +84,7 @@ class MainActivity : AppCompatActivity() {
             ),
             Passo(
                 "🧠", "Baixar o cérebro do Anjo",
-                "Para entender e traduzir inglês, o Anjo precisa baixar uns 60 MB. É só uma vez.\n\n" +
+                "Para entender e traduzir inglês, o Anjo precisa baixar uns 90 MB. É só uma vez.\n\n" +
                     "Use o Wi-Fi, se puder, e toque em PERMITIR.",
                 { Modelo.pronto(this) && Tradutor.pronto(this) },
                 { baixarModelo() },

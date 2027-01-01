@@ -21,7 +21,7 @@ import androidx.core.content.IntentCompat
 class VideoActivity : AppCompatActivity() {
 
     companion object {
-        private const val MAX_SEGUNDOS = 15 * 60 // vídeos longos: analisa os primeiros 15 minutos
+        private const val MAX_SEGUNDOS = 60 // vídeos longos: analisa só o primeiro minuto
         private const val PEDACO = 30 * 16000      // o Whisper trabalha em pedaços de 30 s
     }
 
@@ -143,7 +143,9 @@ class VideoActivity : AppCompatActivity() {
                 when (nivel) { 2 -> R.color.vermelho; 1 -> R.color.texto; else -> R.color.verde }))
         })
         val resumo = resumoFalado(nivel, comAviso.size, todos)
-        corpo.addView(Ui.texto(this, "Vídeo de ${formatar(duracaoMs)} · ${falas.size} frase(s) em inglês", 20f))
+        corpo.addView(Ui.texto(this, "Analisei ${formatar(duracaoMs)} · ${falas.size} frase(s) em inglês", 20f))
+        if (duracaoMs >= MAX_SEGUNDOS * 1000L - 1500)
+            corpo.addView(Ui.texto(this, "ℹ️ O Anjo vê no máximo 1 minuto de cada vídeo.", 20f))
         corpo.addView(Ui.botao(this, "🔊  Ouvir o resumo") { Voz.falar(resumo) })
 
         if (comAviso.isNotEmpty()) {

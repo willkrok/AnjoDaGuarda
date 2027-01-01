@@ -41,6 +41,8 @@
         <activity
             android:name=".PedirCapturaActivity"
             android:exported="false"
+            android:taskAffinity=""
+            android:noHistory="true"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 

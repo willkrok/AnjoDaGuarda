@@ -274,8 +274,8 @@ class BolhaService : Service() {
         "O que você quer fazer?",
         listOf(
             "🎤  Ouvir" to { abrirMenuOuvir() },
-            "📄  Traduzir a tela" to { esperarPrint(Captura.TELA) },
-            "✂️  Recortar um pedaço" to { esperarPrint(Captura.RECORTE) },
+            "📄  Traduzir a tela" to { comCaptura(Captura.TELA) },
+            "✂️  Recortar um pedaço" to { comCaptura(Captura.RECORTE) },
             "🎬  Ver um vídeo" to {
                 startActivity(Intent(this, VideoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             },
@@ -285,10 +285,24 @@ class BolhaService : Service() {
     private fun abrirMenuOuvir() = mostrarMenu(
         "Ouvir de onde?",
         listOf(
-            "📱  Som do celular\n(vídeo tocando aqui)" to { iniciarOuvirInterno() },
-            "🎙️  Microfone\n(som de fora, TV, pessoa)" to { iniciarOuvir(interno = false) },
+            "🎵  Música ou som do celular\n(vídeo, música tocando aqui)" to { perguntarVerificar() },
+            "🎙️  Microfone\n(som de fora, TV, pessoa)" to { verificar = false; iniciarOuvir(interno = false) },
         )
     )
+
+    /** Procurar palavrão só quando a pessoa pede (música / som do celular). */
+    private var verificar = false
+
+    private fun perguntarVerificar() {
+        Voz.falar("Quer que eu veja se tem palavrão ou conteúdo adulto?")
+        mostrarMenu(
+            "Quer que eu veja se tem palavrão ou conteúdo adulto?",
+            listOf(
+                "✅  Sim, verificar" to { verificar = true; iniciarOuvirInterno() },
+                "🌐  Não, só traduzir" to { verificar = false; iniciarOuvirInterno() },
+            )
+        )
+    }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun mostrarMenu(titulo: String, itens: List<Pair<String, () -> Unit>>) {
@@ -389,7 +403,7 @@ class BolhaService : Service() {
     }
 
     private fun receberFrase(ingles: String, s: Int) {
-        val achados = Filtro.analisar(this, ingles)
+        val achados = if (verificar) Filtro.analisar(this, ingles) else emptyList()
         val nivel = Filtro.nivel(achados)
         achados.forEach { a -> if (todosAchados.none { it.termo == a.termo }) todosAchados += a }
         if (nivel > 0) { contaAchados += achados.size; piorNivel = maxOf(piorNivel, nivel) }
@@ -413,7 +427,7 @@ class BolhaService : Service() {
         }
     }
 
-    private fun formatar(o: Ouvido) = "${Filtro.emoji(o.nivel)} 🇧🇷 ${o.pt ?: "(sem tradução)"}\n🇺🇸 ${o.en}"
+    private fun formatar(o: Ouvido) = "${if (verificar) Filtro.emoji(o.nivel) + " " else ""}🇧🇷 ${o.pt ?: "(sem tradução)"}\n🇺🇸 ${o.en}"
 
     private fun atualizarResumo() {
         painelResumo?.text = when (piorNivel) {
@@ -456,7 +470,7 @@ class BolhaService : Service() {
         if (!finalizando || !ouvinteTerminou || traducoesPendentes > 0 || ouvinte == null) return
         ouvinte = null
         mostrarResultado()
-        falarResumo()
+        if (verificar) falarResumo()
     }
 
     /** Fecha tudo sem resumo (bolha desligada ou nova escuta). */
@@ -496,7 +510,7 @@ class BolhaService : Service() {
     private fun mostrarPainel() {
         val caixa = novoCartao()
         painelEstado = Ui.texto(tc, "🎤 Preparando…", 22f, negrito = true).also { caixa.addView(it) }
-        painelResumo = Ui.texto(tc, "", 22f, negrito = true).also { caixa.addView(it) }
+        if (verificar) painelResumo = Ui.texto(tc, "", 22f, negrito = true).also { caixa.addView(it) }
         painelTexto = Ui.texto(tc, "Fale ou toque algo em inglês perto do celular.", 22f, centro = false).apply {
             maxLines = 8
         }.also { caixa.addView(it) }
@@ -517,7 +531,7 @@ class BolhaService : Service() {
         painelEstado = null
         painelTexto = null
         botaoParar = null
-        painelResumo = Ui.texto(tc, "", 22f, negrito = true).also { caixa.addView(it) }
+        if (verificar) painelResumo = Ui.texto(tc, "", 22f, negrito = true).also { caixa.addView(it) }
         atualizarResumo()
         val lista = Ui.texto(tc,
             if (historico.isEmpty()) "Não entendi nenhuma fala em inglês."
@@ -619,12 +633,12 @@ class BolhaService : Service() {
         Tela.ler(bmp) { blocos ->
             if (blocos.isEmpty()) { Voz.falar("Não achei texto na tela."); return@ler }
             traduzirTodos(blocos.map { it.texto }) { pts ->
-                val achados = Filtro.analisar(this, blocos.joinToString(" ") { it.texto })
+                val achados = emptyList<Achado>() // na tela só traduz (palavrão só em música/som)
                 val raiz = FrameLayout(tc).apply { setBackgroundColor(0x33000000) }
                 val caixas = ArrayList<Pair<View, Tela.Bloco>>()
                 blocos.forEachIndexed { i, b ->
                     val pt = pts[i] ?: b.texto
-                    val nivel = Filtro.nivel(Filtro.analisar(this, b.texto))
+                    val nivel = 0
                     val tv = TextView(tc).apply {
                         text = pt
                         setTextColor(0xFF000000.toInt())
@@ -639,7 +653,6 @@ class BolhaService : Service() {
                 }
                 // barra de baixo: resumo e botões
                 val barra = novoCartao()
-                barra.addView(Ui.texto(tc, resumoTexto(achados), 22f, negrito = true))
                 barra.addView(Ui.texto(tc, "Toque num texto para ouvir.", 18f))
                 barra.addView(Ui.botao(tc, "🔊  Ler tudo") {
                     Voz.falar(pts.mapIndexed { i, p -> p ?: blocos[i].texto }.joinToString(". "))
@@ -654,7 +667,6 @@ class BolhaService : Service() {
                     val loc = IntArray(2); raiz.getLocationOnScreen(loc)
                     caixas.forEach { (v, b) -> v.x = (b.caixa.left - loc[0]).toFloat(); v.y = (b.caixa.top - loc[1]).toFloat() }
                 }
-                Filtro.aviso(achados)?.let { Voz.falar(it) }
             }
         }
     }
@@ -764,13 +776,12 @@ class BolhaService : Service() {
         Tela.ler(pedaco) { blocos ->
             if (blocos.isEmpty()) { Voz.falar("Não achei texto nesse pedaço."); return@ler }
             val ingles = blocos.joinToString("\n") { it.texto }
-            val achados = Filtro.analisar(this, ingles)
+            val achados = emptyList<Achado>() // no recorte só traduz
             traduzirTodos(blocos.map { it.texto }) { pts ->
                 val pt = pts.mapIndexed { i, p -> p ?: blocos[i].texto }.joinToString("\n")
                 fecharPainel()
                 val caixa = novoCartao()
                 caixa.addView(Ui.texto(tc, "✂️ Pedaço traduzido", 24f, negrito = true))
-                caixa.addView(Ui.texto(tc, resumoTexto(achados), 22f, negrito = true))
                 val corpo = LinearLayout(tc).apply { orientation = LinearLayout.VERTICAL }
                 corpo.addView(Ui.texto(tc, "🇧🇷 $pt", 24f, centro = false))
                 corpo.addView(Ui.texto(tc, "🇺🇸 $ingles", 18f, centro = false))
@@ -785,7 +796,7 @@ class BolhaService : Service() {
                 caixa.addView(Ui.botao(tc, "🔊  Ler a tradução") { Voz.falar(pt) })
                 caixa.addView(Ui.botao(tc, "✖  Fechar", R.color.vermelho) { Voz.parar(); fecharPainel() })
                 trocarPainel(caixa)
-                Voz.falar(Filtro.aviso(achados) ?: pt)
+                Voz.falar(pt)
             }
         }
     }

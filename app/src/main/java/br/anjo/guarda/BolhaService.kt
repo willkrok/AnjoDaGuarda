@@ -276,7 +276,9 @@ class BolhaService : Service() {
             "🎤  Ouvir" to { abrirMenuOuvir() },
             "📄  Traduzir a tela" to { esperarPrint(Captura.TELA) },
             "✂️  Recortar um pedaço" to { esperarPrint(Captura.RECORTE) },
-            "🎬  Ver um vídeo" to { emBreve("Ver um vídeo") },
+            "🎬  Ver um vídeo" to {
+                startActivity(Intent(this, VideoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            },
         )
     )
 

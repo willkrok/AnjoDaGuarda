@@ -21,8 +21,8 @@ android {
         applicationId = "br.anjo.guarda"
         minSdk = 29
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.7"
+        versionCode = 10
+        versionName = "0.8"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
             cmake { arguments += listOf("-DCMAKE_BUILD_TYPE=Release") }
@@ -59,6 +59,8 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { buildConfig = true }
+    // bibliotecas nativas compactadas no APK (arquivo menor para enviar e atualizar)
+    packaging { jniLibs { useLegacyPackaging = true } }
 }
 
 dependencies {
@@ -66,5 +68,6 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("com.google.mlkit:translate:17.0.3")
-    implementation("com.google.mlkit:text-recognition:16.0.1")
+    // OCR pelo Google Play Services (o modelo não vai dentro do APK)
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
 }

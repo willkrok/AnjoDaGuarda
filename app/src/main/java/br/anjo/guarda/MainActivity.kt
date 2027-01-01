@@ -198,8 +198,52 @@ class MainActivity : AppCompatActivity() {
         c.addView(Ui.botao(this, "🔊  Ouvir a explicação") { Voz.falar("${p.titulo}. ${p.explicacao}") })
     }
 
+    // ---------- Atualização ----------
+
+    private var versaoNova: Atualizador.Versao? = null
+    private var areaAtualizar: LinearLayout? = null
+    private var jaVerificou = false
+
+    private fun desenharAtualizacao() {
+        val a = areaAtualizar ?: return
+        a.removeAllViews()
+        val v = versaoNova ?: return
+        a.addView(Ui.texto(this, "⬆️ Chegou uma versão nova do Anjo!", 24f, negrito = true))
+        val status = Ui.texto(this, if (Atualizador.baixando) "Baixando…" else "", 22f)
+        a.addView(Ui.botao(this, "⬆️  ATUALIZAR AGORA", R.color.verde) { atualizar(v, status) })
+        a.addView(status)
+    }
+
+    private fun atualizar(v: Atualizador.Versao, status: TextView) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            Voz.falar("Para atualizar, ligue a chave Permitir desta fonte e volte aqui.")
+            status.text = "Ligue a chave \"Permitir desta fonte\" e volte aqui."
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        status.text = "Baixando… 0%"
+        Atualizador.baixarEInstalar(this, v,
+            progresso = { status.text = "Baixando… $it%" },
+            fim = { erro ->
+                if (erro == null) status.text = "Toque em ATUALIZAR na janela do Android."
+                else { status.text = "❌ Não deu certo. Veja a internet e tente de novo."; Voz.falar("Não consegui baixar a atualização.") }
+            })
+    }
+
+    private fun procurarAtualizacao(manual: Boolean) {
+        Atualizador.verificar { v ->
+            versaoNova = v
+            desenharAtualizacao()
+            if (manual && v == null) Voz.falar("O Anjo já está na versão mais nova.")
+            if (manual && v != null) Voz.falar("Chegou uma versão nova. Toque em atualizar agora.")
+        }
+    }
+
     private fun telaPronto(c: LinearLayout) {
         val ligado = BolhaService.rodando
+        areaAtualizar = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { c.addView(it) }
+        desenharAtualizacao()
+        if (!jaVerificou) { jaVerificou = true; procurarAtualizacao(manual = false) }
         c.addView(Ui.texto(this, "😇", 80f))
         c.addView(Ui.texto(this, "Anjo da Guarda", 34f, negrito = true))
         c.addView(
@@ -230,6 +274,7 @@ class MainActivity : AppCompatActivity() {
             )
         })
         c.addView(Ui.botao(this, "📝  Palavras vigiadas") { emPalavras = true; desenhar() })
+        c.addView(Ui.botao(this, "🔄  Procurar atualização") { procurarAtualizacao(manual = true) })
         c.addView(Ui.texto(this, "Versão ${BuildConfig.VERSION_NAME}", 16f))
     }
 }

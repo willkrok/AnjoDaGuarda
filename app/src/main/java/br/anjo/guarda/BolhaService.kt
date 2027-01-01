@@ -58,6 +58,7 @@ class BolhaService : Service() {
         super.onCreate()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         Voz.iniciar(this)
+        Atualizador.verificarDeVezEmQuando(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

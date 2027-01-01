@@ -21,8 +21,8 @@ android {
         applicationId = "br.anjo.guarda"
         minSdk = 29
         targetSdk = 34
-        versionCode = 14
-        versionName = "1.1"
+        versionCode = 15
+        versionName = "1.2"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
             cmake { arguments += listOf("-DCMAKE_BUILD_TYPE=Release") }

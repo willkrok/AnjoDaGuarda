@@ -90,7 +90,7 @@ class BolhaService : Service() {
         val codigo = i.getIntExtra("codigo", 0)
         if (dados == null || codigo != android.app.Activity.RESULT_OK) {
             entrarPrimeiroPlano(false)
-            Voz.falar("Sem essa permissão não consigo pegar o som do celular. Você pode usar o microfone.")
+            Voz.orientar("Sem essa permissão não consigo pegar o som do celular. Você pode usar o microfone.")
             return
         }
         entrarPrimeiroPlano(true) // o Android exige isso antes de liberar a captura
@@ -105,8 +105,6 @@ class BolhaService : Service() {
         Captura.projecao = p
         when (i.getStringExtra(Captura.DEPOIS)) {
             Captura.OUVIR_INTERNO -> iniciarOuvir(interno = true)
-            // espera a janela de permissão sumir antes do print
-            Captura.TELA, Captura.RECORTE -> bolha?.postDelayed({ fazerPrint(i.getStringExtra(Captura.DEPOIS)!!) }, 700)
         }
     }
 
@@ -274,11 +272,12 @@ class BolhaService : Service() {
         "O que você quer fazer?",
         listOf(
             "🎤  Ouvir" to { abrirMenuOuvir() },
-            "📄  Traduzir a tela" to { comCaptura(Captura.TELA) },
-            "✂️  Recortar um pedaço" to { comCaptura(Captura.RECORTE) },
+            "📄  Traduzir a tela" to { esperarPrint(Captura.TELA) },
+            "✂️  Recortar um pedaço" to { esperarPrint(Captura.RECORTE) },
             "🎬  Ver um vídeo" to {
                 startActivity(Intent(this, VideoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             },
+            "⚙️  Abrir o aplicativo" to { abrirApp() },
         )
     )
 
@@ -294,7 +293,7 @@ class BolhaService : Service() {
     private var verificar = false
 
     private fun perguntarVerificar() {
-        Voz.falar("Quer que eu veja se tem palavrão ou conteúdo adulto?")
+        Voz.orientar("Quer que eu veja se tem palavrão ou conteúdo adulto?")
         mostrarMenu(
             "Quer que eu veja se tem palavrão ou conteúdo adulto?",
             listOf(
@@ -365,7 +364,7 @@ class BolhaService : Service() {
     private fun iniciarOuvirInterno() {
         if (Captura.projecao != null) iniciarOuvir(interno = true)
         else {
-            Voz.falar("O celular vai perguntar se pode gravar. Toque em Iniciar agora.")
+            Voz.orientar("O celular vai perguntar se pode gravar. Toque em Iniciar agora.")
             pedirCaptura(Captura.OUVIR_INTERNO)
         }
     }
@@ -382,11 +381,11 @@ class BolhaService : Service() {
         fecharPainel()
         ouvinteInterno = interno
         if (!temMicrofone()) {
-            Voz.falar("Preciso de permissão para usar o microfone. Abra o Anjo da Guarda.")
+            Voz.orientar("Preciso de permissão para usar o microfone. Abra o Anjo da Guarda.")
             abrirApp(); return
         }
         if (!Modelo.pronto(this) || !Tradutor.pronto(this)) {
-            Voz.falar("Falta baixar o cérebro do Anjo. Abra o aplicativo e toque em baixar.")
+            Voz.orientar("Falta baixar o cérebro do Anjo. Abra o aplicativo e toque em baixar.")
             abrirApp(); return
         }
         val s = ++sessao
@@ -557,37 +556,6 @@ class BolhaService : Service() {
 
     private var sobreposicao: View? = null
 
-    private fun comCaptura(o: String) {
-        if (Captura.projecao != null) fazerPrint(o)
-        else {
-            Voz.falar("O celular vai perguntar se pode gravar a tela. Toque em Iniciar agora.")
-            pedirCaptura(o)
-        }
-    }
-
-    /** Esconde a bolha e os cartões, tira o print e mostra tudo de novo. */
-    private fun fazerPrint(o: String) {
-        val proj = Captura.projecao ?: return comCaptura(o)
-        if (!Tradutor.pronto(this)) {
-            Voz.falar("Falta baixar o tradutor. Abra o aplicativo e toque em baixar."); abrirApp(); return
-        }
-        fecharSobreposicao()
-        bolha?.visibility = View.INVISIBLE
-        painel?.visibility = View.INVISIBLE
-        bolha?.postDelayed({
-            Tela.capturar(this, proj) { bmp ->
-                bolha?.visibility = View.VISIBLE
-                painel?.visibility = View.VISIBLE
-                if (bmp == null) {
-                    Voz.falar("Não consegui ver a tela. Tente de novo.")
-                    Captura.projecao?.stop(); Captura.projecao = null // pede a permissão de novo na próxima vez
-                    return@capturar
-                }
-                if (o == Captura.RECORTE) mostrarRecorte(bmp) else traduzirTela(bmp)
-            }
-        }, 300)
-    }
-
     private fun fecharSobreposicao() {
         sobreposicao?.let { runCatching { wm.removeView(it) } }
         sobreposicao = null
@@ -631,7 +599,7 @@ class BolhaService : Service() {
     private fun traduzirTela(bmp: android.graphics.Bitmap) {
         Toast.makeText(this, "Lendo a tela…", Toast.LENGTH_SHORT).show()
         Tela.ler(bmp) { blocos ->
-            if (blocos.isEmpty()) { Voz.falar("Não achei texto na tela."); return@ler }
+            if (blocos.isEmpty()) { Voz.orientar("Não achei texto na tela."); return@ler }
             traduzirTodos(blocos.map { it.texto }) { pts ->
                 val achados = emptyList<Achado>() // na tela só traduz (palavrão só em música/som)
                 val raiz = FrameLayout(tc).apply { setBackgroundColor(0x33000000) }
@@ -678,25 +646,26 @@ class BolhaService : Service() {
     private var modoPrint: String? = null
     private var pediuPrintEm = 0L
     private var convite: View? = null
-    private val voltarBolha = Runnable { modoPrint = null; bolha?.visibility = View.VISIBLE }
+    private val esquecerPedido = Runnable { modoPrint = null }
 
-    /** Menu "Traduzir a tela" / "Recortar": esconde a bolha e pede um print normal. */
+    /** Menu "Traduzir a tela" / "Recortar": só avisa que funciona por print; a bolha continua na tela. */
     private fun esperarPrint(modo: String) {
         if (!Prints.temPermissao(this)) {
-            Voz.falar("Preciso da permissão de ver seus prints. Abra o Anjo da Guarda.")
+            Voz.orientar("Preciso da permissão de ver seus prints. Abra o Anjo da Guarda.")
             abrirApp(); return
         }
         if (!Tradutor.pronto(this)) {
-            Voz.falar("Falta baixar o tradutor. Abra o aplicativo e toque em baixar."); abrirApp(); return
+            Voz.orientar("Falta baixar o tradutor. Abra o aplicativo e toque em baixar."); abrirApp(); return
         }
         prints.iniciar()
         modoPrint = modo
         pediuPrintEm = System.currentTimeMillis()
-        bolha?.visibility = View.INVISIBLE
-        bolha?.removeCallbacks(voltarBolha)
-        bolha?.postDelayed(voltarBolha, 60_000) // sem print em 1 minuto: bolha volta
-        Voz.falar("Tire um print: aperte o botão de ligar e o de abaixar volume juntos.")
-        Toast.makeText(this, "📸 Tire um print: LIGAR + ABAIXAR VOLUME juntos", Toast.LENGTH_LONG).show()
+        bolha?.removeCallbacks(esquecerPedido)
+        bolha?.postDelayed(esquecerPedido, 120_000) // o pedido vale por 2 minutos
+        val msg = if (modo == Captura.RECORTE) "Funciona por print. Tire um print da tela e depois marque o pedaço que quer traduzir."
+        else "Funciona por print. Tire um print da tela e eu traduzo para você."
+        Voz.orientar(msg)
+        if (Voz.orientacaoLigada) Toast.makeText(this, "📸 $msg", Toast.LENGTH_LONG).show()
     }
 
     /** Um print novo apareceu nas fotos. */
@@ -704,8 +673,7 @@ class BolhaService : Service() {
         val real = Tela.tamanhoReal(this)
         val bmp = if (bruto.width == real.widthPixels && bruto.height == real.heightPixels) bruto
         else android.graphics.Bitmap.createScaledBitmap(bruto, real.widthPixels, real.heightPixels, true)
-        bolha?.removeCallbacks(voltarBolha)
-        bolha?.visibility = View.VISIBLE
+        bolha?.removeCallbacks(esquecerPedido)
         val modo = modoPrint?.takeIf { System.currentTimeMillis() - pediuPrintEm < 120_000 }
         modoPrint = null
         when (modo) {
@@ -768,13 +736,13 @@ class BolhaService : Service() {
         ).apply { val m = Ui.dp(this@BolhaService, 12); setMargins(m, m, m, m * 3) })
 
         mostrarSobreposicao(raiz)
-        Voz.falar("Passe o dedo por cima do pedaço que quer traduzir.")
+        Voz.orientar("Passe o dedo por cima do pedaço que quer traduzir.")
     }
 
     /** Resultado do recorte num cartão com letra grande. */
     private fun traduzirRecorte(pedaco: android.graphics.Bitmap) {
         Tela.ler(pedaco) { blocos ->
-            if (blocos.isEmpty()) { Voz.falar("Não achei texto nesse pedaço."); return@ler }
+            if (blocos.isEmpty()) { Voz.orientar("Não achei texto nesse pedaço."); return@ler }
             val ingles = blocos.joinToString("\n") { it.texto }
             val achados = emptyList<Achado>() // no recorte só traduz
             traduzirTodos(blocos.map { it.texto }) { pts ->
@@ -805,6 +773,6 @@ class BolhaService : Service() {
         fecharMenu()
         val msg = "$nome: essa função chega na próxima atualização."
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-        Voz.falar(msg)
+        Voz.orientar(msg)
     }
 }

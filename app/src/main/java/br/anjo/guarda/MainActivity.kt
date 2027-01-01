@@ -147,7 +147,7 @@ class MainActivity : AppCompatActivity() {
         statusBaixa?.text = "Baixando o tradutor (2 de 2)…"
         Tradutor.baixar(this) { ok ->
             if (ok) {
-                Voz.falar("Pronto. O cérebro do Anjo foi baixado.")
+                Voz.orientar("Pronto. O cérebro do Anjo foi baixado.")
                 desenhar()
             } else falhaBaixa()
         }
@@ -155,7 +155,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun falhaBaixa() {
         statusBaixa?.text = "❌ Não deu certo. Veja a internet e tente de novo."
-        Voz.falar("Não consegui baixar. Veja a internet e tente de novo.")
+        Voz.orientar("Não consegui baixar. Veja a internet e tente de novo.")
     }
 
     private fun tem(p: String) =
@@ -223,7 +223,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun atualizar(v: Atualizador.Versao, status: TextView) {
         if (!packageManager.canRequestPackageInstalls()) {
-            Voz.falar("Para atualizar, ligue a chave Permitir desta fonte e volte aqui.")
+            Voz.orientar("Para atualizar, ligue a chave Permitir desta fonte e volte aqui.")
             status.text = "Ligue a chave \"Permitir desta fonte\" e volte aqui."
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
@@ -233,7 +233,7 @@ class MainActivity : AppCompatActivity() {
             progresso = { status.text = "Baixando… $it%" },
             fim = { erro ->
                 if (erro == null) status.text = "Toque em ATUALIZAR na janela do Android."
-                else { status.text = "❌ Não deu certo. Veja a internet e tente de novo."; Voz.falar("Não consegui baixar a atualização.") }
+                else { status.text = "❌ Não deu certo. Veja a internet e tente de novo."; Voz.orientar("Não consegui baixar a atualização.") }
             })
     }
 
@@ -241,10 +241,13 @@ class MainActivity : AppCompatActivity() {
         Atualizador.verificar { v ->
             versaoNova = v
             desenharAtualizacao()
-            if (manual && v == null) Voz.falar("O Anjo já está na versão mais nova.")
-            if (manual && v != null) Voz.falar("Chegou uma versão nova. Toque em atualizar agora.")
+            if (manual && v == null) Voz.orientar("O Anjo já está na versão mais nova.")
+            if (manual && v != null) Voz.orientar("Chegou uma versão nova. Toque em atualizar agora.")
         }
     }
+
+    private fun textoOrientacao() =
+        if (Voz.orientacaoLigada) "🔊  Orientação por voz: LIGADA" else "🔇  Orientação por voz: DESLIGADA"
 
     private fun telaPronto(c: LinearLayout) {
         val ligado = BolhaService.rodando
@@ -269,7 +272,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             c.addView(Ui.botao(this, "▶  LIGAR A BOLHA", R.color.verde) {
                 ContextCompat.startForegroundService(this, Intent(this, BolhaService::class.java))
-                Voz.falar("Anjo da Guarda ligado. Toque na bolinha azul para ver as opções.")
+                Voz.orientar("Anjo da Guarda ligado. Toque na bolinha azul para ver as opções.")
                 c.postDelayed({ desenhar() }, 300)
             })
         }
@@ -280,6 +283,12 @@ class MainActivity : AppCompatActivity() {
                     "Arraste a bolha para mudar de lugar."
             )
         })
+        c.addView(Ui.botao(this, textoOrientacao()) { b ->
+            Voz.orientacaoLigada = !Voz.orientacaoLigada
+            b.text = textoOrientacao()
+            if (Voz.orientacaoLigada) Voz.falar("Pronto. Vou explicar tudo falando.")
+        })
+        c.addView(Ui.botao(this, "🗣️  Trocar a voz") { b -> b.text = "🗣️  Trocar a voz (" + Voz.proximaVoz() + ")" })
         c.addView(Ui.botao(this, "📝  Palavras vigiadas") { emPalavras = true; desenhar() })
         c.addView(Ui.botao(this, "🔄  Procurar atualização") { procurarAtualizacao(manual = true) })
         c.addView(Ui.texto(this, "Versão ${BuildConfig.VERSION_NAME}", 16f))

@@ -51,7 +51,7 @@ class VideoActivity : AppCompatActivity() {
         if (!Modelo.pronto(this) || !Tradutor.pronto(this)) {
             corpo.addView(Ui.texto(this, "Falta baixar o cérebro do Anjo.\nAbra o Anjo da Guarda e toque em PERMITIR no passo de baixar.", 24f))
             corpo.addView(Ui.botao(this, "⬅  Voltar") { finish() })
-            Voz.falar("Falta baixar o cérebro do Anjo. Abra o aplicativo primeiro.")
+            Voz.orientar("Falta baixar o cérebro do Anjo. Abra o aplicativo primeiro.")
             return
         }
         val uri: Uri? = when (intent?.action) {
@@ -61,7 +61,7 @@ class VideoActivity : AppCompatActivity() {
         }
         if (uri != null) analisar(uri)
         else {
-            Voz.falar("Escolha o vídeo que você quer que o Anjo veja.")
+            Voz.orientar("Escolha o vídeo que você quer que o Anjo veja.")
             escolher.launch("video/*")
         }
     }
@@ -80,7 +80,7 @@ class VideoActivity : AppCompatActivity() {
         }
         corpo.addView(barra)
         corpo.addView(Ui.texto(this, "Pode deixar o celular parado. Isso leva um pouco.", 20f))
-        Voz.falar("Vou ver o vídeo. Espere um pouco.")
+        Voz.orientar("Vou ver o vídeo. Espere um pouco.")
 
         Thread {
             // 1) tira o áudio (0–20% da barra)
@@ -116,7 +116,7 @@ class VideoActivity : AppCompatActivity() {
         corpo.addView(Ui.texto(this, "❌", 64f))
         corpo.addView(Ui.texto(this, msg, 24f))
         corpo.addView(Ui.botao(this, "⬅  Voltar") { finish() })
-        Voz.falar(msg)
+        Voz.orientar(msg)
     }
 
     private fun traduzirEMostrar(falas: List<Fala>, duracaoMs: Long) {

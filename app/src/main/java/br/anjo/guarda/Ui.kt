@@ -26,7 +26,7 @@ object Ui {
             ).apply { topMargin = dp(ctx, 12) }
         }
 
-    fun botao(ctx: Context, s: String, cor: Int = R.color.azul, acao: () -> Unit) =
+    fun botao(ctx: Context, s: String, cor: Int = R.color.azul, acao: (MaterialButton) -> Unit) =
         MaterialButton(ctx).apply {
             text = s
             textSize = 24f
@@ -38,6 +38,6 @@ object Ui {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(ctx, 14) }
-            setOnClickListener { acao() }
+            setOnClickListener { acao(this) }
         }
 }

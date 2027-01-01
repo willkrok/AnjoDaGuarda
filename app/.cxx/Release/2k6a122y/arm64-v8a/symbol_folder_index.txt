@@ -1,0 +1,1 @@
+/home/tista/Sistemas/AnjoDaGuarda/app/build/intermediates/cxx/Release/2k6a122y/obj/arm64-v8a

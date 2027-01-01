@@ -1,0 +1,80 @@
+{
+  "buildFiles": [
+    "/home/tista/Sistemas/AnjoDaGuarda/app/src/main/cpp/CMakeLists.txt",
+    "/home/tista/Sistemas/AnjoDaGuarda/app/src/main/cpp/whisper.cpp/CMakeLists.txt",
+    "/home/tista/Sistemas/AnjoDaGuarda/app/src/main/cpp/whisper.cpp/cmake/build-info.cmake",
+    "/home/tista/Sistemas/AnjoDaGuarda/app/src/main/cpp/whisper.cpp/cmake/parakeet-config.cmake.in",
+    "/home/tista/Sistemas/AnjoDaGuarda/app/src/main/cpp/whisper.cpp/cmake/whisper-config.cmake.in",
+    "/home/tista/Sistemas/AnjoDaGuarda/app/src/main/cpp/whisper.cpp/ggml/CMakeLists.txt",
+    "/home/tista/Sistemas/AnjoDaGuarda/app/src/main/cpp/whisper.cpp/ggml/cmake/common.cmake",
+    "/home/tista/Sistemas/AnjoDaGuarda/app/src/main/cpp/whisper.cpp/ggml/cmake/ggml-config.cmake.in",
+    "/home/tista/Sistemas/AnjoDaGuarda/app/src/main/cpp/whisper.cpp/ggml/src/CMakeLists.txt",
+    "/home/tista/Sistemas/AnjoDaGuarda/app/src/main/cpp/whisper.cpp/ggml/src/ggml-cpu/CMakeLists.txt",
+    "/home/tista/Sistemas/AnjoDaGuarda/app/src/main/cpp/whisper.cpp/src/CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "/home/tista/cftv_build/android-sdk/cmake/3.22.1/bin/ninja",
+      "-C",
+      "/home/tista/Sistemas/AnjoDaGuarda/app/.cxx/Release/2k6a122y/arm64-v8a",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "/home/tista/cftv_build/android-sdk/cmake/3.22.1/bin/ninja",
+    "-C",
+    "/home/tista/Sistemas/AnjoDaGuarda/app/.cxx/Release/2k6a122y/arm64-v8a",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "anjo::@6890427a1f51a3e7e1df": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "anjo",
+      "output": "/home/tista/Sistemas/AnjoDaGuarda/app/build/intermediates/cxx/Release/2k6a122y/obj/arm64-v8a/libanjo.so",
+      "runtimeFiles": []
+    },
+    "ggml::@74253485f3a7ec30fb13": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "ggml",
+      "output": "/home/tista/Sistemas/AnjoDaGuarda/app/.cxx/Release/2k6a122y/arm64-v8a/whisper.cpp/ggml/src/libggml.a"
+    },
+    "ggml-base::@74253485f3a7ec30fb13": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "ggml-base",
+      "output": "/home/tista/Sistemas/AnjoDaGuarda/app/.cxx/Release/2k6a122y/arm64-v8a/whisper.cpp/ggml/src/libggml-base.a"
+    },
+    "ggml-cpu::@74253485f3a7ec30fb13": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "ggml-cpu",
+      "output": "/home/tista/Sistemas/AnjoDaGuarda/app/.cxx/Release/2k6a122y/arm64-v8a/whisper.cpp/ggml/src/libggml-cpu.a"
+    },
+    "parakeet::@a8a66f5e841e94d32cb3": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "parakeet",
+      "output": "/home/tista/Sistemas/AnjoDaGuarda/app/.cxx/Release/2k6a122y/arm64-v8a/whisper.cpp/src/libparakeet.a"
+    },
+    "whisper::@a8a66f5e841e94d32cb3": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "whisper",
+      "output": "/home/tista/Sistemas/AnjoDaGuarda/app/.cxx/Release/2k6a122y/arm64-v8a/whisper.cpp/src/libwhisper.a"
+    }
+  },
+  "toolchains": {
+    "toolchain": {
+      "cCompilerExecutable": "/home/tista/cftv_build/android-sdk/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/bin/clang.lld",
+      "cppCompilerExecutable": "/home/tista/cftv_build/android-sdk/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++.lld"
+    }
+  },
+  "cFileExtensions": [
+    "c"
+  ],
+  "cppFileExtensions": [
+    "cpp"
+  ]
+}

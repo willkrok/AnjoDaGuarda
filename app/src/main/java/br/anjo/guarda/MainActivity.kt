@@ -76,9 +76,9 @@ class MainActivity : AppCompatActivity() {
             ),
             Passo(
                 "🧠", "Baixar o cérebro do Anjo",
-                "Para entender inglês, o Anjo precisa baixar um arquivo de 32 MB. É só uma vez.\n\n" +
+                "Para entender e traduzir inglês, o Anjo precisa baixar uns 60 MB. É só uma vez.\n\n" +
                     "Use o Wi-Fi, se puder, e toque em PERMITIR.",
-                { Modelo.pronto(this) },
+                { Modelo.pronto(this) && Tradutor.pronto(this) },
                 { baixarModelo() },
             ),
         )
@@ -87,18 +87,27 @@ class MainActivity : AppCompatActivity() {
     private var statusBaixa: TextView? = null
 
     private fun baixarModelo() {
-        statusBaixa?.text = "Baixando… 0%"
-        Modelo.baixar(this,
-            progresso = { statusBaixa?.text = "Baixando… $it%" },
-            fim = { ok ->
-                if (ok) {
-                    Voz.falar("Pronto. O cérebro do Anjo foi baixado.")
-                    desenhar()
-                } else {
-                    statusBaixa?.text = "❌ Não deu certo. Veja a internet e tente de novo."
-                    Voz.falar("Não consegui baixar. Veja a internet e tente de novo.")
-                }
-            })
+        if (!Modelo.pronto(this)) {
+            statusBaixa?.text = "Baixando (1 de 2)… 0%"
+            Modelo.baixar(this,
+                progresso = { statusBaixa?.text = "Baixando (1 de 2)… $it%" },
+                fim = { ok -> if (ok) baixarTradutor() else falhaBaixa() })
+        } else baixarTradutor()
+    }
+
+    private fun baixarTradutor() {
+        statusBaixa?.text = "Baixando o tradutor (2 de 2)…"
+        Tradutor.baixar(this) { ok ->
+            if (ok) {
+                Voz.falar("Pronto. O cérebro do Anjo foi baixado.")
+                desenhar()
+            } else falhaBaixa()
+        }
+    }
+
+    private fun falhaBaixa() {
+        statusBaixa?.text = "❌ Não deu certo. Veja a internet e tente de novo."
+        Voz.falar("Não consegui baixar. Veja a internet e tente de novo.")
     }
 
     private fun tem(p: String) =

@@ -69,6 +69,7 @@ class Ouvinte(
                     lidos += n
                 }
                 if (lidos < BLOCO) continue
+                if (Voz.falando) { anteriores.clear(); continue }
                 val copia = bloco.copyOf()
                 var soma = 0f
                 for (v in copia) soma += v * v

@@ -215,6 +215,8 @@ class BolhaService : Service() {
     private var painelEstado: TextView? = null
     private var painelTexto: TextView? = null
     private val frases = ArrayDeque<String>()
+    private var lerEmVoz = false
+    private fun textoLer() = if (lerEmVoz) "🔊  Lendo em voz alta: SIM" else "🔇  Lendo em voz alta: NÃO"
 
     private fun temMicrofone() =
         ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -228,18 +230,22 @@ class BolhaService : Service() {
             Voz.falar("Preciso de permissão para usar o microfone. Abra o Anjo da Guarda.")
             abrirApp(); return
         }
-        if (!Modelo.pronto(this)) {
+        if (!Modelo.pronto(this) || !Tradutor.pronto(this)) {
             Voz.falar("Falta baixar o cérebro do Anjo. Abra o aplicativo e toque em baixar.")
             abrirApp(); return
         }
+        lerEmVoz = prefs.getBoolean("lerEmVoz", false)
         mostrarPainel()
         frases.clear()
         ouvinte = Ouvinte(this,
             onEstado = { painelEstado?.text = it },
-            onFrase = { f ->
-                frases.addLast(f)
-                while (frases.size > 4) frases.removeFirst()
-                painelTexto?.text = frases.joinToString("\n\n")
+            onFrase = { ingles ->
+                Tradutor.traduzir(ingles) { pt ->
+                    frases.addLast("🇧🇷 ${pt ?: "(sem tradução)"}\n🇺🇸 $ingles")
+                    while (frases.size > 3) frases.removeFirst()
+                    painelTexto?.text = frases.joinToString("\n\n")
+                    if (lerEmVoz && pt != null) Voz.falar(pt)
+                }
             }
         ).also { it.iniciar() }
     }
@@ -264,6 +270,12 @@ class BolhaService : Service() {
         painelTexto = Ui.texto(tc, "Fale ou toque algo em inglês perto do celular.", 22f, centro = false).apply {
             maxLines = 8
         }.also { caixa.addView(it) }
+        caixa.addView(Ui.botao(tc, textoLer()) { b ->
+            lerEmVoz = !lerEmVoz
+            prefs.edit().putBoolean("lerEmVoz", lerEmVoz).apply()
+            b.text = textoLer()
+            if (!lerEmVoz) Voz.parar()
+        })
         caixa.addView(Ui.botao(tc, "⏹  Parar de ouvir", R.color.vermelho) { pararOuvir() })
 
         val lp = WindowManager.LayoutParams(

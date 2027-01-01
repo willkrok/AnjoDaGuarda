@@ -181,17 +181,26 @@ class BolhaService : Service() {
         }
 
         var iniX = 0; var iniY = 0; var toqueX = 0f; var toqueY = 0f; var arrastou = false
+        var segurou = false
         val limite = Ui.dp(this, 10)
+        // Segurar a bolha: vira um pontinho no canto (ou volta ao normal)
+        val aoSegurar = Runnable {
+            segurou = true
+            b.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            fecharMenu()
+            if (mini) aumentarBolha() else diminuirBolha()
+        }
         b.setOnTouchListener { v, e ->
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
                     iniX = lpBolha.x; iniY = lpBolha.y
-                    toqueX = e.rawX; toqueY = e.rawY; arrastou = false
+                    toqueX = e.rawX; toqueY = e.rawY; arrastou = false; segurou = false
                     v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(80).start()
+                    v.postDelayed(aoSegurar, 600)
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (e.rawX - toqueX).toInt(); val dy = (e.rawY - toqueY).toInt()
-                    if (abs(dx) > limite || abs(dy) > limite) arrastou = true
+                    if (abs(dx) > limite || abs(dy) > limite) { arrastou = true; v.removeCallbacks(aoSegurar) }
                     if (arrastou) {
                         lpBolha.x = iniX + dx; lpBolha.y = iniY + dy
                         wm.updateViewLayout(v, lpBolha)
@@ -199,21 +208,53 @@ class BolhaService : Service() {
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     v.animate().scaleX(1f).scaleY(1f).setDuration(80).start()
-                    if (arrastou) grudarNaBorda(v) else if (e.action == MotionEvent.ACTION_UP) alternarMenu()
+                    v.removeCallbacks(aoSegurar)
+                    when {
+                        arrastou -> grudarNaBorda(v)
+                        segurou || e.action != MotionEvent.ACTION_UP -> Unit
+                        mini -> aumentarBolha() // pontinho: um toque só aumenta
+                        else -> alternarMenu()
+                    }
                 }
             }
             true
         }
         wm.addView(b, lpBolha)
         bolha = b
+        if (prefs.getBoolean("mini", false)) diminuirBolha()
+    }
+
+    private var mini = false
+
+    private fun diminuirBolha() {
+        val b = bolha ?: return
+        mini = true
+        lpBolha.width = Ui.dp(this, 26); lpBolha.height = lpBolha.width
+        b.text = ""
+        b.alpha = 0.6f
+        b.contentDescription = "Anjo da Guarda pequeno. Toque para aumentar."
+        grudarNaBorda(b)
+        prefs.edit().putBoolean("mini", true).apply()
+    }
+
+    private fun aumentarBolha() {
+        val b = bolha ?: return
+        mini = false
+        lpBolha.width = Ui.dp(this, 72); lpBolha.height = lpBolha.width
+        b.text = "😇"
+        b.alpha = 1f
+        b.contentDescription = "Anjo da Guarda. Toque para abrir."
+        grudarNaBorda(b)
+        prefs.edit().putBoolean("mini", false).apply()
     }
 
     /** Leva a bolha para a borda mais próxima (esquerda ou direita) e lembra a posição. */
     private fun grudarNaBorda(v: View) {
         val largura = resources.displayMetrics.widthPixels
         val altura = resources.displayMetrics.heightPixels
-        lpBolha.x = if (lpBolha.x + v.width / 2 < largura / 2) 0 else largura - v.width
-        lpBolha.y = lpBolha.y.coerceIn(0, altura - v.height)
+        val tam = lpBolha.width // o tamanho novo já vale aqui, mesmo antes de a tela redesenhar
+        lpBolha.x = if (lpBolha.x + tam / 2 < largura / 2) 0 else largura - tam
+        lpBolha.y = lpBolha.y.coerceIn(0, altura - tam)
         wm.updateViewLayout(v, lpBolha)
         prefs.edit().putInt("x", lpBolha.x).putInt("y", lpBolha.y).apply()
     }

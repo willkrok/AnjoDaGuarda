@@ -9,7 +9,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 if pgrep -x ffmpeg >/dev/null && pgrep -af ffmpeg | grep -q -- '-c:v lib'; then echo "VPS comprimindo video; aguarde."; exit 1; fi
 if pgrep -af gradle | grep -v $$ | grep -q GradleDaemon; then echo "Outro build gradle rodando; aguarde."; exit 1; fi
-[ -f /dev/shm/assinaturaapk/anjodaguarda/keystore.properties ] || { echo "Cofre fechado: chave.py abrir anjodaguarda <codigo>"; exit 1; }
+[ -f "${ANJO_COFRE:-/dev/shm/assinaturaapk/anjodaguarda}/keystore.properties" ] || { echo "Cofre fechado: chave.py abrir anjodaguarda <codigo>"; exit 1; }
 chmod +x gradlew
 ./gradlew --no-daemon assembleRelease
 mkdir -p saida

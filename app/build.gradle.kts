@@ -6,7 +6,8 @@ plugins {
 }
 
 // Chave fica no cofre: chave.py abrir anjodaguarda <codigo>  -> /dev/shm/assinaturaapk/anjodaguarda
-val cofre = File("/dev/shm/assinaturaapk/anjodaguarda")
+// ANJO_COFRE permite usar uma cópia temporária da chave (em RAM) durante uma sessão de trabalho
+val cofre = File(System.getenv("ANJO_COFRE") ?: "/dev/shm/assinaturaapk/anjodaguarda")
 val kp = Properties().apply {
     val f = File(cofre, "keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }

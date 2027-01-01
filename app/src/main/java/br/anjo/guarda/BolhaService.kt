@@ -1,0 +1,211 @@
+package br.anjo.guarda
+
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.IBinder
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import kotlin.math.abs
+
+/** Mantém a bolha flutuante na tela e abre o menu grande ao tocar nela. */
+class BolhaService : Service() {
+
+    companion object {
+        @Volatile var rodando = false
+        private const val CANAL = "anjo"
+        private const val ID_NOTIF = 1
+        private const val ACAO_PARAR = "br.anjo.guarda.PARAR"
+    }
+
+    private lateinit var wm: WindowManager
+    private var bolha: TextView? = null
+    private var menu: View? = null
+    private lateinit var lpBolha: WindowManager.LayoutParams
+    private val prefs by lazy { getSharedPreferences("bolha", Context.MODE_PRIVATE) }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        Voz.iniciar(this)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACAO_PARAR) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        ServiceCompat.startForeground(
+            this, ID_NOTIF, notificacao(),
+            if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        )
+        rodando = true
+        if (bolha == null) mostrarBolha()
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        rodando = false
+        fecharMenu()
+        bolha?.let { runCatching { wm.removeView(it) } }
+        bolha = null
+        super.onDestroy()
+    }
+
+    // ---------- Notificação ----------
+
+    private fun notificacao(): Notification {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CANAL, "Anjo da Guarda ligado", NotificationManager.IMPORTANCE_LOW)
+        )
+        val abrir = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+        )
+        val parar = PendingIntent.getService(
+            this, 1, Intent(this, BolhaService::class.java).setAction(ACAO_PARAR), PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(this, CANAL)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+            .setContentTitle("Anjo da Guarda está ligado")
+            .setContentText("Toque na bolinha azul para usar.")
+            .setContentIntent(abrir)
+            .addAction(0, "Desligar", parar)
+            .setOngoing(true)
+            .build()
+    }
+
+    // ---------- Bolha ----------
+
+    private fun tipoOverlay() = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun mostrarBolha() {
+        val tam = Ui.dp(this, 72)
+        val b = TextView(this).apply {
+            text = "😇"
+            textSize = 34f
+            gravity = Gravity.CENTER
+            setBackgroundResource(R.drawable.bolha_fundo)
+            elevation = Ui.dp(this@BolhaService, 6).toFloat()
+            contentDescription = "Anjo da Guarda. Toque para abrir."
+        }
+        lpBolha = WindowManager.LayoutParams(
+            tam, tam, tipoOverlay(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = prefs.getInt("x", 0)
+            y = prefs.getInt("y", Ui.dp(this@BolhaService, 200))
+        }
+
+        var iniX = 0; var iniY = 0; var toqueX = 0f; var toqueY = 0f; var arrastou = false
+        val limite = Ui.dp(this, 10)
+        b.setOnTouchListener { v, e ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    iniX = lpBolha.x; iniY = lpBolha.y
+                    toqueX = e.rawX; toqueY = e.rawY; arrastou = false
+                    v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(80).start()
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (e.rawX - toqueX).toInt(); val dy = (e.rawY - toqueY).toInt()
+                    if (abs(dx) > limite || abs(dy) > limite) arrastou = true
+                    if (arrastou) {
+                        lpBolha.x = iniX + dx; lpBolha.y = iniY + dy
+                        wm.updateViewLayout(v, lpBolha)
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(80).start()
+                    if (arrastou) grudarNaBorda(v) else if (e.action == MotionEvent.ACTION_UP) alternarMenu()
+                }
+            }
+            true
+        }
+        wm.addView(b, lpBolha)
+        bolha = b
+    }
+
+    /** Leva a bolha para a borda mais próxima (esquerda ou direita) e lembra a posição. */
+    private fun grudarNaBorda(v: View) {
+        val largura = resources.displayMetrics.widthPixels
+        val altura = resources.displayMetrics.heightPixels
+        lpBolha.x = if (lpBolha.x + v.width / 2 < largura / 2) 0 else largura - v.width
+        lpBolha.y = lpBolha.y.coerceIn(0, altura - v.height)
+        wm.updateViewLayout(v, lpBolha)
+        prefs.edit().putInt("x", lpBolha.x).putInt("y", lpBolha.y).apply()
+    }
+
+    // ---------- Menu ----------
+
+    private var fechouEm = 0L
+
+    private fun alternarMenu() {
+        // Tocar na bolha com o menu aberto já fecha o menu (toque "fora"); não reabrir na mesma hora.
+        if (System.currentTimeMillis() - fechouEm < 400) return
+        if (menu != null) fecharMenu() else abrirMenu()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun abrirMenu() {
+        val m = Ui.dp(this, 20)
+        val caixa = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.menu_fundo)
+            setPadding(m, m / 2, m, m)
+            elevation = Ui.dp(this@BolhaService, 10).toFloat()
+        }
+        caixa.addView(Ui.texto(this, "O que você quer fazer?", 24f, negrito = true))
+        caixa.addView(Ui.botao(this, "🎤  Ouvir") { emBreve("Ouvir") })
+        caixa.addView(Ui.botao(this, "📄  Traduzir a tela") { emBreve("Traduzir a tela") })
+        caixa.addView(Ui.botao(this, "✂️  Recortar um pedaço") { emBreve("Recortar um pedaço") })
+        caixa.addView(Ui.botao(this, "🎬  Ver um vídeo") { emBreve("Ver um vídeo") })
+        caixa.addView(Ui.botao(this, "✖  Fechar", R.color.vermelho) { fecharMenu() })
+
+        val lp = WindowManager.LayoutParams(
+            (resources.displayMetrics.widthPixels * 0.88).toInt(),
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            tipoOverlay(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.CENTER }
+
+        // Tocar fora do menu fecha o menu
+        caixa.setOnTouchListener { _, e ->
+            if (e.action == MotionEvent.ACTION_OUTSIDE) { fecharMenu(); true } else false
+        }
+        wm.addView(caixa, lp)
+        menu = caixa
+    }
+
+    private fun fecharMenu() {
+        menu?.let { runCatching { wm.removeView(it) }; fechouEm = System.currentTimeMillis() }
+        menu = null
+    }
+
+    private fun emBreve(nome: String) {
+        fecharMenu()
+        val msg = "$nome: essa função chega na próxima atualização."
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+        Voz.falar(msg)
+    }
+}

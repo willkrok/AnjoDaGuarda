@@ -1,0 +1,14 @@
+# Chaves e senhas: ficam no cofre /home/tista/Sistemas/assinaturaapk
+*.jks
+*.keystore
+keystore.properties
+# Build
+*.apk
+*.aab
+*.idsig
+build/
+.gradle/
+local.properties
+*.log
+.idea/
+*.iml

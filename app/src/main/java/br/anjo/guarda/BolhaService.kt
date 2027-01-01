@@ -22,6 +22,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
+import android.widget.FrameLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -102,6 +103,8 @@ class BolhaService : Service() {
         Captura.projecao = p
         when (i.getStringExtra(Captura.DEPOIS)) {
             Captura.OUVIR_INTERNO -> iniciarOuvir(interno = true)
+            // espera a janela de permissão sumir antes do print
+            Captura.TELA, Captura.RECORTE -> bolha?.postDelayed({ fazerPrint(i.getStringExtra(Captura.DEPOIS)!!) }, 700)
         }
     }
 
@@ -116,6 +119,7 @@ class BolhaService : Service() {
     override fun onDestroy() {
         rodando = false
         fecharPainel()
+        fecharSobreposicao()
         Captura.projecao?.stop()
         Captura.projecao = null
         fecharMenu()
@@ -225,8 +229,8 @@ class BolhaService : Service() {
         "O que você quer fazer?",
         listOf(
             "🎤  Ouvir" to { abrirMenuOuvir() },
-            "📄  Traduzir a tela" to { emBreve("Traduzir a tela") },
-            "✂️  Recortar um pedaço" to { emBreve("Recortar um pedaço") },
+            "📄  Traduzir a tela" to { comCaptura(Captura.TELA) },
+            "✂️  Recortar um pedaço" to { comCaptura(Captura.RECORTE) },
             "🎬  Ver um vídeo" to { emBreve("Ver um vídeo") },
         )
     )
@@ -486,6 +490,186 @@ class BolhaService : Service() {
             })
         caixa.addView(Ui.botao(tc, "✖  Fechar", R.color.vermelho) { Voz.parar(); fecharPainel() })
         trocarPainel(caixa)
+    }
+
+    // ---------- Traduzir a tela / recortar ----------
+
+    private var sobreposicao: View? = null
+
+    private fun comCaptura(o: String) {
+        if (Captura.projecao != null) fazerPrint(o)
+        else {
+            Voz.falar("O celular vai perguntar se pode gravar a tela. Toque em Iniciar agora.")
+            pedirCaptura(o)
+        }
+    }
+
+    /** Esconde a bolha e os cartões, tira o print e mostra tudo de novo. */
+    private fun fazerPrint(o: String) {
+        val proj = Captura.projecao ?: return comCaptura(o)
+        if (!Tradutor.pronto(this)) {
+            Voz.falar("Falta baixar o tradutor. Abra o aplicativo e toque em baixar."); abrirApp(); return
+        }
+        fecharSobreposicao()
+        bolha?.visibility = View.INVISIBLE
+        painel?.visibility = View.INVISIBLE
+        bolha?.postDelayed({
+            Tela.capturar(this, proj) { bmp ->
+                bolha?.visibility = View.VISIBLE
+                painel?.visibility = View.VISIBLE
+                if (bmp == null) {
+                    Voz.falar("Não consegui ver a tela. Tente de novo.")
+                    Captura.projecao?.stop(); Captura.projecao = null // pede a permissão de novo na próxima vez
+                    return@capturar
+                }
+                if (o == Captura.RECORTE) mostrarRecorte(bmp) else traduzirTela(bmp)
+            }
+        }, 300)
+    }
+
+    private fun fecharSobreposicao() {
+        sobreposicao?.let { runCatching { wm.removeView(it) } }
+        sobreposicao = null
+    }
+
+    /** Janela do tamanho da tela inteira, por cima de tudo. */
+    private fun mostrarSobreposicao(v: View) {
+        fecharSobreposicao()
+        val real = Tela.tamanhoReal(this)
+        val lp = WindowManager.LayoutParams(
+            real.widthPixels, real.heightPixels, tipoOverlay(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        wm.addView(v, lp)
+        sobreposicao = v
+    }
+
+    /** Traduz vários textos em inglês de uma vez; devolve na mesma ordem. */
+    private fun traduzirTodos(textos: List<String>, pronto: (List<String?>) -> Unit) {
+        if (textos.isEmpty()) return pronto(emptyList())
+        val res = arrayOfNulls<String>(textos.size)
+        var faltam = textos.size
+        textos.forEachIndexed { i, t ->
+            Tradutor.traduzir(t) { pt -> res[i] = pt; if (--faltam == 0) pronto(res.toList()) }
+        }
+    }
+
+    private fun resumoTexto(achados: List<Achado>): String {
+        val n = Filtro.nivel(achados)
+        return if (n == 0) "🟢 Nada impróprio"
+        else "${Filtro.emoji(n)} ${achados.size} aviso(s): " + achados.take(5).joinToString(", ") { it.termo }
+    }
+
+    /** Tela inteira: a tradução aparece por cima de cada texto, no mesmo lugar. */
+    private fun traduzirTela(bmp: android.graphics.Bitmap) {
+        Toast.makeText(this, "Lendo a tela…", Toast.LENGTH_SHORT).show()
+        Tela.ler(bmp) { blocos ->
+            if (blocos.isEmpty()) { Voz.falar("Não achei texto na tela."); return@ler }
+            traduzirTodos(blocos.map { it.texto }) { pts ->
+                val achados = Filtro.analisar(this, blocos.joinToString(" ") { it.texto })
+                val raiz = FrameLayout(tc).apply { setBackgroundColor(0x33000000) }
+                val caixas = ArrayList<Pair<View, Tela.Bloco>>()
+                blocos.forEachIndexed { i, b ->
+                    val pt = pts[i] ?: b.texto
+                    val nivel = Filtro.nivel(Filtro.analisar(this, b.texto))
+                    val tv = TextView(tc).apply {
+                        text = pt
+                        setTextColor(0xFF000000.toInt())
+                        setBackgroundColor(if (nivel >= 2) 0xFFFFCDD2.toInt() else if (nivel == 1) 0xFFFFF59D.toInt() else 0xF2FFFFFF.toInt())
+                        setPadding(4, 2, 4, 2)
+                        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                            this, 8, 40, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+                        setOnClickListener { Voz.falar(pt) } // tocar num texto lê em voz alta
+                    }
+                    raiz.addView(tv, FrameLayout.LayoutParams(b.caixa.width(), b.caixa.height()))
+                    caixas += tv to b
+                }
+                // barra de baixo: resumo e botões
+                val barra = novoCartao()
+                barra.addView(Ui.texto(tc, resumoTexto(achados), 22f, negrito = true))
+                barra.addView(Ui.texto(tc, "Toque num texto para ouvir.", 18f))
+                barra.addView(Ui.botao(tc, "🔊  Ler tudo") {
+                    Voz.falar(pts.mapIndexed { i, p -> p ?: blocos[i].texto }.joinToString(". "))
+                })
+                barra.addView(Ui.botao(tc, "✖  Fechar", R.color.vermelho) { Voz.parar(); fecharSobreposicao() })
+                raiz.addView(barra, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
+                ).apply { val m = Ui.dp(this@BolhaService, 12); setMargins(m, m, m, m * 3) })
+                mostrarSobreposicao(raiz)
+                // posiciona cada tradução depois de saber onde a janela começou
+                raiz.post {
+                    val loc = IntArray(2); raiz.getLocationOnScreen(loc)
+                    caixas.forEach { (v, b) -> v.x = (b.caixa.left - loc[0]).toFloat(); v.y = (b.caixa.top - loc[1]).toFloat() }
+                }
+                Filtro.aviso(achados)?.let { Voz.falar(it) }
+            }
+        }
+    }
+
+    /** Recortar: mostra o print parado; a pessoa marca um pedaço com o dedo. */
+    private fun mostrarRecorte(bmp: android.graphics.Bitmap) {
+        val raiz = FrameLayout(tc)
+        lateinit var traduzir: MaterialButton
+        val recorte = RecorteView(tc, bmp) { r -> traduzir.isEnabled = r != null }
+        raiz.addView(recorte, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+
+        val topo = novoCartao()
+        topo.addView(Ui.texto(tc, "✂️ Passe o dedo por cima do pedaço que quer traduzir", 22f, negrito = true))
+        raiz.addView(topo, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP
+        ).apply { val m = Ui.dp(this@BolhaService, 12); setMargins(m, m * 4, m, m) })
+
+        val baixo = novoCartao()
+        traduzir = Ui.botao(tc, "✅  Traduzir este pedaço", R.color.verde) {
+            val r = recorte.selecao() ?: return@botao
+            fecharSobreposicao()
+            traduzirRecorte(android.graphics.Bitmap.createBitmap(bmp, r.left, r.top, r.width(), r.height()))
+        }.apply { isEnabled = false }
+        baixo.addView(traduzir)
+        baixo.addView(Ui.botao(tc, "✖  Cancelar", R.color.vermelho) { fecharSobreposicao() })
+        raiz.addView(baixo, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
+        ).apply { val m = Ui.dp(this@BolhaService, 12); setMargins(m, m, m, m * 3) })
+
+        mostrarSobreposicao(raiz)
+        Voz.falar("Passe o dedo por cima do pedaço que quer traduzir.")
+    }
+
+    /** Resultado do recorte num cartão com letra grande. */
+    private fun traduzirRecorte(pedaco: android.graphics.Bitmap) {
+        Tela.ler(pedaco) { blocos ->
+            if (blocos.isEmpty()) { Voz.falar("Não achei texto nesse pedaço."); return@ler }
+            val ingles = blocos.joinToString("\n") { it.texto }
+            val achados = Filtro.analisar(this, ingles)
+            traduzirTodos(blocos.map { it.texto }) { pts ->
+                val pt = pts.mapIndexed { i, p -> p ?: blocos[i].texto }.joinToString("\n")
+                fecharPainel()
+                val caixa = novoCartao()
+                caixa.addView(Ui.texto(tc, "✂️ Pedaço traduzido", 24f, negrito = true))
+                caixa.addView(Ui.texto(tc, resumoTexto(achados), 22f, negrito = true))
+                val corpo = LinearLayout(tc).apply { orientation = LinearLayout.VERTICAL }
+                corpo.addView(Ui.texto(tc, "🇧🇷 $pt", 24f, centro = false))
+                corpo.addView(Ui.texto(tc, "🇺🇸 $ingles", 18f, centro = false))
+                caixa.addView(ScrollView(tc).apply {
+                    addView(corpo)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        if (pt.length > 300) (resources.displayMetrics.heightPixels * 0.45).toInt()
+                        else LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                })
+                caixa.addView(Ui.botao(tc, "🔊  Ler a tradução") { Voz.falar(pt) })
+                caixa.addView(Ui.botao(tc, "✖  Fechar", R.color.vermelho) { Voz.parar(); fecharPainel() })
+                trocarPainel(caixa)
+                Voz.falar(Filtro.aviso(achados) ?: pt)
+            }
+        }
     }
 
     private fun emBreve(nome: String) {

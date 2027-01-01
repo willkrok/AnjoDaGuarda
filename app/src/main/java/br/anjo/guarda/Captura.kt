@@ -10,6 +10,8 @@ object Captura {
     @Volatile var projecao: android.media.projection.MediaProjection? = null
     const val DEPOIS = "depois"
     const val OUVIR_INTERNO = "ouvir_interno"
+    const val TELA = "tela"
+    const val RECORTE = "recorte"
 }
 
 /**

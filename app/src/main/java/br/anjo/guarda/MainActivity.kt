@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 
@@ -73,7 +74,31 @@ class MainActivity : AppCompatActivity() {
                     )
                 },
             ),
+            Passo(
+                "🧠", "Baixar o cérebro do Anjo",
+                "Para entender inglês, o Anjo precisa baixar um arquivo de 32 MB. É só uma vez.\n\n" +
+                    "Use o Wi-Fi, se puder, e toque em PERMITIR.",
+                { Modelo.pronto(this) },
+                { baixarModelo() },
+            ),
         )
+    }
+
+    private var statusBaixa: TextView? = null
+
+    private fun baixarModelo() {
+        statusBaixa?.text = "Baixando… 0%"
+        Modelo.baixar(this,
+            progresso = { statusBaixa?.text = "Baixando… $it%" },
+            fim = { ok ->
+                if (ok) {
+                    Voz.falar("Pronto. O cérebro do Anjo foi baixado.")
+                    desenhar()
+                } else {
+                    statusBaixa?.text = "❌ Não deu certo. Veja a internet e tente de novo."
+                    Voz.falar("Não consegui baixar. Veja a internet e tente de novo.")
+                }
+            })
     }
 
     private fun tem(p: String) =
@@ -112,6 +137,9 @@ class MainActivity : AppCompatActivity() {
         c.addView(Ui.texto(this, p.emoji, 72f))
         c.addView(Ui.texto(this, p.titulo, 32f, negrito = true))
         c.addView(Ui.texto(this, p.explicacao, 22f))
+        statusBaixa = if (p.emoji == "🧠")
+            Ui.texto(this, if (Modelo.baixando) "Baixando…" else "", 24f, negrito = true).also { c.addView(it) }
+        else null
         c.addView(Ui.botao(this, "✅  PERMITIR", R.color.verde) { p.pedir() })
         c.addView(Ui.botao(this, "🔊  Ouvir a explicação") { Voz.falar("${p.titulo}. ${p.explicacao}") })
     }

@@ -1,5 +1,6 @@
 package br.anjo.guarda
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -8,6 +9,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.os.Build
@@ -22,6 +24,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import kotlin.math.abs
 
 /** Mantém a bolha flutuante na tela e abre o menu grande ao tocar nela. */
@@ -55,10 +58,9 @@ class BolhaService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        ServiceCompat.startForeground(
-            this, ID_NOTIF, notificacao(),
-            if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-        )
+        var tipo = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        if (temMicrofone() && Build.VERSION.SDK_INT >= 30) tipo = tipo or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        ServiceCompat.startForeground(this, ID_NOTIF, notificacao(), tipo)
         rodando = true
         if (bolha == null) mostrarBolha()
         return START_STICKY
@@ -66,6 +68,7 @@ class BolhaService : Service() {
 
     override fun onDestroy() {
         rodando = false
+        pararOuvir()
         fecharMenu()
         bolha?.let { runCatching { wm.removeView(it) } }
         bolha = null
@@ -178,7 +181,7 @@ class BolhaService : Service() {
             elevation = Ui.dp(this@BolhaService, 10).toFloat()
         }
         caixa.addView(Ui.texto(tc, "O que você quer fazer?", 24f, negrito = true))
-        caixa.addView(Ui.botao(tc, "🎤  Ouvir") { emBreve("Ouvir") })
+        caixa.addView(Ui.botao(tc, "🎤  Ouvir") { fecharMenu(); iniciarOuvir() })
         caixa.addView(Ui.botao(tc, "📄  Traduzir a tela") { emBreve("Traduzir a tela") })
         caixa.addView(Ui.botao(tc, "✂️  Recortar um pedaço") { emBreve("Recortar um pedaço") })
         caixa.addView(Ui.botao(tc, "🎬  Ver um vídeo") { emBreve("Ver um vídeo") })
@@ -203,6 +206,78 @@ class BolhaService : Service() {
     private fun fecharMenu() {
         menu?.let { runCatching { wm.removeView(it) }; fechouEm = System.currentTimeMillis() }
         menu = null
+    }
+
+    // ---------- Ouvir (microfone -> Whisper) ----------
+
+    private var ouvinte: Ouvinte? = null
+    private var painel: View? = null
+    private var painelEstado: TextView? = null
+    private var painelTexto: TextView? = null
+    private val frases = ArrayDeque<String>()
+
+    private fun temMicrofone() =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun abrirApp() =
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    private fun iniciarOuvir() {
+        if (ouvinte != null) return
+        if (!temMicrofone()) {
+            Voz.falar("Preciso de permissão para usar o microfone. Abra o Anjo da Guarda.")
+            abrirApp(); return
+        }
+        if (!Modelo.pronto(this)) {
+            Voz.falar("Falta baixar o cérebro do Anjo. Abra o aplicativo e toque em baixar.")
+            abrirApp(); return
+        }
+        mostrarPainel()
+        frases.clear()
+        ouvinte = Ouvinte(this,
+            onEstado = { painelEstado?.text = it },
+            onFrase = { f ->
+                frases.addLast(f)
+                while (frases.size > 4) frases.removeFirst()
+                painelTexto?.text = frases.joinToString("\n\n")
+            }
+        ).also { it.iniciar() }
+    }
+
+    private fun pararOuvir() {
+        ouvinte?.parar()
+        ouvinte = null
+        painel?.let { runCatching { wm.removeView(it) } }
+        painel = null; painelEstado = null; painelTexto = null
+    }
+
+    /** Cartão no alto da tela com o que foi ouvido (em inglês por enquanto) e o botão Parar. */
+    private fun mostrarPainel() {
+        val m = Ui.dp(this, 16)
+        val caixa = LinearLayout(tc).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.menu_fundo)
+            setPadding(m, m / 2, m, m / 2)
+            elevation = Ui.dp(this@BolhaService, 10).toFloat()
+        }
+        painelEstado = Ui.texto(tc, "🎤 Preparando…", 22f, negrito = true).also { caixa.addView(it) }
+        painelTexto = Ui.texto(tc, "Fale ou toque algo em inglês perto do celular.", 22f, centro = false).apply {
+            maxLines = 8
+        }.also { caixa.addView(it) }
+        caixa.addView(Ui.botao(tc, "⏹  Parar de ouvir", R.color.vermelho) { pararOuvir() })
+
+        val lp = WindowManager.LayoutParams(
+            (resources.displayMetrics.widthPixels * 0.94).toInt(),
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            tipoOverlay(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = Ui.dp(this@BolhaService, 40)
+        }
+        wm.addView(caixa, lp)
+        painel = caixa
     }
 
     private fun emBreve(nome: String) {

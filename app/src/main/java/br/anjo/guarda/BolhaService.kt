@@ -73,6 +73,7 @@ class BolhaService : Service() {
         entrarPrimeiroPlano(Captura.projecao != null)
         rodando = true
         if (bolha == null) mostrarBolha()
+        prints.iniciar()
         return START_STICKY
     }
 
@@ -121,6 +122,8 @@ class BolhaService : Service() {
         rodando = false
         fecharPainel()
         fecharSobreposicao()
+        fecharConvite()
+        prints.parar()
         Captura.projecao?.stop()
         Captura.projecao = null
         fecharMenu()
@@ -230,8 +233,8 @@ class BolhaService : Service() {
         "O que você quer fazer?",
         listOf(
             "🎤  Ouvir" to { abrirMenuOuvir() },
-            "📄  Traduzir a tela" to { comCaptura(Captura.TELA) },
-            "✂️  Recortar um pedaço" to { comCaptura(Captura.RECORTE) },
+            "📄  Traduzir a tela" to { esperarPrint(Captura.TELA) },
+            "✂️  Recortar um pedaço" to { esperarPrint(Captura.RECORTE) },
             "🎬  Ver um vídeo" to { emBreve("Ver um vídeo") },
         )
     )
@@ -614,6 +617,76 @@ class BolhaService : Service() {
     }
 
     /** Recortar: mostra o print parado; a pessoa marca um pedaço com o dedo. */
+    // ---------- Print normal do celular (sem "compartilhar tela") ----------
+
+    private val prints by lazy { Prints(this) { bmp -> chegouPrint(bmp) } }
+    private var modoPrint: String? = null
+    private var pediuPrintEm = 0L
+    private var convite: View? = null
+    private val voltarBolha = Runnable { modoPrint = null; bolha?.visibility = View.VISIBLE }
+
+    /** Menu "Traduzir a tela" / "Recortar": esconde a bolha e pede um print normal. */
+    private fun esperarPrint(modo: String) {
+        if (!Prints.temPermissao(this)) {
+            Voz.falar("Preciso da permissão de ver seus prints. Abra o Anjo da Guarda.")
+            abrirApp(); return
+        }
+        if (!Tradutor.pronto(this)) {
+            Voz.falar("Falta baixar o tradutor. Abra o aplicativo e toque em baixar."); abrirApp(); return
+        }
+        prints.iniciar()
+        modoPrint = modo
+        pediuPrintEm = System.currentTimeMillis()
+        bolha?.visibility = View.INVISIBLE
+        bolha?.removeCallbacks(voltarBolha)
+        bolha?.postDelayed(voltarBolha, 60_000) // sem print em 1 minuto: bolha volta
+        Voz.falar("Tire um print: aperte o botão de ligar e o de abaixar volume juntos.")
+        Toast.makeText(this, "📸 Tire um print: LIGAR + ABAIXAR VOLUME juntos", Toast.LENGTH_LONG).show()
+    }
+
+    /** Um print novo apareceu nas fotos. */
+    private fun chegouPrint(bruto: android.graphics.Bitmap) {
+        val real = Tela.tamanhoReal(this)
+        val bmp = if (bruto.width == real.widthPixels && bruto.height == real.heightPixels) bruto
+        else android.graphics.Bitmap.createScaledBitmap(bruto, real.widthPixels, real.heightPixels, true)
+        bolha?.removeCallbacks(voltarBolha)
+        bolha?.visibility = View.VISIBLE
+        val modo = modoPrint?.takeIf { System.currentTimeMillis() - pediuPrintEm < 120_000 }
+        modoPrint = null
+        when (modo) {
+            Captura.TELA -> traduzirTela(bmp)
+            Captura.RECORTE -> mostrarRecorte(bmp)
+            else -> convidar(bmp) // print tirado por conta própria
+        }
+    }
+
+    /** Cartãozinho discreto: "Print novo. Traduzir?" — some sozinho em 8 s. */
+    private fun convidar(bmp: android.graphics.Bitmap) {
+        fecharConvite()
+        val caixa = novoCartao()
+        caixa.addView(Ui.texto(tc, "📸 Print novo. Traduzir?", 22f, negrito = true))
+        val linha = LinearLayout(tc).apply { orientation = LinearLayout.HORIZONTAL }
+        fun peso(v: View) = linha.addView(v, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            .apply { val m = Ui.dp(this@BolhaService, 4); setMargins(m, 0, m, 0) })
+        peso(Ui.botao(tc, "✂️") { fecharConvite(); mostrarRecorte(bmp) })
+        peso(Ui.botao(tc, "📄 Tudo") { fecharConvite(); traduzirTela(bmp) })
+        peso(Ui.botao(tc, "✖", R.color.vermelho) { fecharConvite() })
+        caixa.addView(linha)
+        val lp = WindowManager.LayoutParams(
+            (resources.displayMetrics.widthPixels * 0.94).toInt(),
+            WindowManager.LayoutParams.WRAP_CONTENT, tipoOverlay(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = Ui.dp(this@BolhaService, 80) }
+        wm.addView(caixa, lp)
+        convite = caixa
+        caixa.postDelayed({ if (convite === caixa) fecharConvite() }, 8000)
+    }
+
+    private fun fecharConvite() {
+        convite?.let { runCatching { wm.removeView(it) } }
+        convite = null
+    }
+
     private fun mostrarRecorte(bmp: android.graphics.Bitmap) {
         val raiz = FrameLayout(tc)
         lateinit var traduzir: MaterialButton
@@ -633,6 +706,7 @@ class BolhaService : Service() {
             traduzirRecorte(android.graphics.Bitmap.createBitmap(bmp, r.left, r.top, r.width(), r.height()))
         }.apply { isEnabled = false }
         baixo.addView(traduzir)
+        baixo.addView(Ui.botao(tc, "📄  Traduzir tudo") { fecharSobreposicao(); traduzirTela(bmp) })
         baixo.addView(Ui.botao(tc, "✖  Cancelar", R.color.vermelho) { fecharSobreposicao() })
         raiz.addView(baixo, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM

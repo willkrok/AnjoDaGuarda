@@ -63,6 +63,13 @@ class MainActivity : AppCompatActivity() {
                 { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2) },
             ),
             Passo(
+                "🖼️", "Ver seus prints",
+                "Para traduzir a tela, você tira um print normal e o Anjo lê a imagem.\n\n" +
+                    "Toque em PERMITIR e escolha \"Permitir\".",
+                { Prints.temPermissao(this) },
+                { requestPermissions(arrayOf(Prints.PERMISSAO), 3) },
+            ),
+            Passo(
                 "🔋", "Ficar sempre ligado",
                 "O celular às vezes desliga apps para economizar bateria.\n\n" +
                     "Toque em PERMITIR e depois em \"Permitir\" para o Anjo não sumir.",

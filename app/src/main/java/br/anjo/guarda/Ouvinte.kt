@@ -23,6 +23,7 @@ class Ouvinte(
     private val interno: Boolean,
     private val onEstado: (String) -> Unit,
     private val onFrase: (String) -> Unit,
+    private val onFim: () -> Unit,
 ) {
     companion object {
         private const val TAXA = 16000
@@ -49,6 +50,7 @@ class Ouvinte(
                 ui.post { onEstado(if (interno) "⚠️ Não consegui pegar o som do celular" else "⚠️ Não consegui usar o microfone") }
                 rec?.release()
                 ativo = false
+                ui.post { onFim() }
                 return@Thread
             }
             rec.startRecording()
@@ -104,6 +106,9 @@ class Ouvinte(
             }
             rec.stop()
             rec.release()
+            // Ao parar: manda também a fala que estava no meio, e avisa o fim depois da fila esvaziar
+            if (falando && fala.size - silencio >= MIN_BLOCOS) enviar(juntar(fala), forcar = true)
+            fila.execute { ui.post { onFim() } }
         }.apply { start() }
     }
 
@@ -144,8 +149,8 @@ class Ouvinte(
         return out
     }
 
-    private fun enviar(audio: FloatArray) {
-        if (pendentes.get() >= 2) return // celular atrasado: descarta para não acumular
+    private fun enviar(audio: FloatArray, forcar: Boolean = false) {
+        if (!forcar && pendentes.get() >= 6) return // celular muito atrasado: descarta para não acumular sem fim
         pendentes.incrementAndGet()
         ui.post { onEstado("⏳ Entendendo…") }
         fila.execute {

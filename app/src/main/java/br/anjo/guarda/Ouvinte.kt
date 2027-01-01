@@ -2,7 +2,9 @@ package br.anjo.guarda
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Handler
@@ -18,6 +20,7 @@ import kotlin.math.sqrt
  */
 class Ouvinte(
     private val ctx: Context,
+    private val interno: Boolean,
     private val onEstado: (String) -> Unit,
     private val onFrase: (String) -> Unit,
 ) {
@@ -41,18 +44,17 @@ class Ouvinte(
         if (ativo) return
         ativo = true
         thread = Thread {
-            val minBuf = AudioRecord.getMinBufferSize(TAXA, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT)
-            val rec = AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION, TAXA,
-                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT, max(minBuf, BLOCO * 4 * 4)
-            )
-            if (rec.state != AudioRecord.STATE_INITIALIZED) {
-                ui.post { onEstado("⚠️ Não consegui usar o microfone") }
+            val rec = try { criarGravador() } catch (_: Exception) { null }
+            if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) {
+                ui.post { onEstado(if (interno) "⚠️ Não consegui pegar o som do celular" else "⚠️ Não consegui usar o microfone") }
+                rec?.release()
                 ativo = false
                 return@Thread
             }
             rec.startRecording()
-            ui.post { onEstado("🎤 Ouvindo…") }
+            ui.post { onEstado(rotulo()) }
+            var mudo = 0
+            var avisouMudo = false
 
             val bloco = FloatArray(BLOCO)
             val anteriores = ArrayDeque<FloatArray>()
@@ -74,6 +76,15 @@ class Ouvinte(
                 var soma = 0f
                 for (v in copia) soma += v * v
                 val rms = sqrt(soma / BLOCO)
+                // Som do celular zerado por 15 s: o app que está tocando pode bloquear a captura
+                if (interno) {
+                    mudo = if (rms < 0.0005f) mudo + 1 else 0
+                    if (mudo >= 150 && !avisouMudo) {
+                        avisouMudo = true
+                        ui.post { onEstado("🔇 Não chega som. Se o vídeo está tocando, esse app bloqueia. Use o Microfone.") }
+                    }
+                    if (mudo == 0 && avisouMudo) { avisouMudo = false; ui.post { onEstado(rotulo()) } }
+                }
                 val voz = rms > max(0.012f, piso * 3f)
                 if (!voz) piso = piso * 0.95f + rms * 0.05f
 
@@ -94,6 +105,32 @@ class Ouvinte(
             rec.stop()
             rec.release()
         }.apply { start() }
+    }
+
+    private fun rotulo() = if (interno) "📱 Ouvindo o som do celular…" else "🎤 Ouvindo…"
+
+    @SuppressLint("MissingPermission")
+    private fun criarGravador(): AudioRecord? {
+        val formato = AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+            .setSampleRate(TAXA)
+            .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+            .build()
+        val minBuf = AudioRecord.getMinBufferSize(TAXA, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT)
+        val b = AudioRecord.Builder().setAudioFormat(formato).setBufferSizeInBytes(max(minBuf, BLOCO * 4 * 4))
+        if (interno) {
+            val proj = Captura.projecao ?: return null
+            b.setAudioPlaybackCaptureConfig(
+                AudioPlaybackCaptureConfiguration.Builder(proj)
+                    .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                    .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                    .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+                    .build()
+            )
+        } else {
+            b.setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+        }
+        return b.build()
     }
 
     fun parar() {
@@ -118,7 +155,7 @@ class Ouvinte(
             val resta = pendentes.decrementAndGet()
             ui.post {
                 if (texto.isNotBlank()) onFrase(texto)
-                if (ativo && resta == 0) onEstado("🎤 Ouvindo…")
+                if (ativo && resta == 0) onEstado(rotulo())
             }
         }
     }

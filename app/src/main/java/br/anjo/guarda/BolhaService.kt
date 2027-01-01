@@ -12,6 +12,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
 import android.view.ContextThemeWrapper
@@ -25,6 +27,7 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import kotlin.math.abs
 
 /** Mantém a bolha flutuante na tela e abre o menu grande ao tocar nela. */
@@ -35,6 +38,7 @@ class BolhaService : Service() {
         private const val CANAL = "anjo"
         private const val ID_NOTIF = 1
         private const val ACAO_PARAR = "br.anjo.guarda.PARAR"
+        const val ACAO_CAPTURA = "br.anjo.guarda.CAPTURA"
     }
 
     private lateinit var wm: WindowManager
@@ -58,17 +62,60 @@ class BolhaService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        var tipo = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-        if (temMicrofone() && Build.VERSION.SDK_INT >= 30) tipo = tipo or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-        ServiceCompat.startForeground(this, ID_NOTIF, notificacao(), tipo)
+        if (intent?.action == ACAO_CAPTURA) {
+            receberCaptura(intent)
+            return START_STICKY
+        }
+        entrarPrimeiroPlano(Captura.projecao != null)
         rodando = true
         if (bolha == null) mostrarBolha()
         return START_STICKY
     }
 
+    private fun entrarPrimeiroPlano(comCaptura: Boolean) {
+        var tipo = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        if (temMicrofone() && Build.VERSION.SDK_INT >= 30) tipo = tipo or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        if (comCaptura) tipo = tipo or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+        ServiceCompat.startForeground(this, ID_NOTIF, notificacao(), tipo)
+    }
+
+    /** Resposta da janela "Iniciar gravação": guarda a permissão e continua o que a pessoa pediu. */
+    private fun receberCaptura(i: Intent) {
+        val dados = IntentCompat.getParcelableExtra(i, "dados", Intent::class.java)
+        val codigo = i.getIntExtra("codigo", 0)
+        if (dados == null || codigo != android.app.Activity.RESULT_OK) {
+            entrarPrimeiroPlano(false)
+            Voz.falar("Sem essa permissão não consigo pegar o som do celular. Você pode usar o microfone.")
+            return
+        }
+        entrarPrimeiroPlano(true) // o Android exige isso antes de liberar a captura
+        val mpm = getSystemService(MediaProjectionManager::class.java)
+        val p = mpm.getMediaProjection(codigo, dados) ?: return
+        p.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() {
+                Captura.projecao = null
+                if (ouvinteInterno) pararOuvir()
+            }
+        }, android.os.Handler(mainLooper))
+        Captura.projecao = p
+        when (i.getStringExtra(Captura.DEPOIS)) {
+            Captura.OUVIR_INTERNO -> iniciarOuvir(interno = true)
+        }
+    }
+
+    private fun pedirCaptura(depois: String) {
+        startActivity(
+            Intent(this, PedirCapturaActivity::class.java)
+                .putExtra(Captura.DEPOIS, depois)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+
     override fun onDestroy() {
         rodando = false
         pararOuvir(resumo = false)
+        Captura.projecao?.stop()
+        Captura.projecao = null
         fecharMenu()
         bolha?.let { runCatching { wm.removeView(it) } }
         bolha = null
@@ -172,7 +219,28 @@ class BolhaService : Service() {
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun abrirMenu() {
+    private fun abrirMenu() = mostrarMenu(
+        "O que você quer fazer?",
+        listOf(
+            "🎤  Ouvir" to { abrirMenuOuvir() },
+            "📄  Traduzir a tela" to { emBreve("Traduzir a tela") },
+            "✂️  Recortar um pedaço" to { emBreve("Recortar um pedaço") },
+            "🎬  Ver um vídeo" to { emBreve("Ver um vídeo") },
+        )
+    )
+
+    private fun abrirMenuOuvir() = mostrarMenu(
+        "Ouvir de onde?",
+        listOf(
+            "📱  Som do celular\n(vídeo tocando aqui)" to { iniciarOuvirInterno() },
+            "🎙️  Microfone\n(som de fora, TV, pessoa)" to { iniciarOuvir(interno = false) },
+        )
+    )
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun mostrarMenu(titulo: String, itens: List<Pair<String, () -> Unit>>) {
+        fecharMenu()
+        fechouEm = 0
         val m = Ui.dp(this, 20)
         val caixa = LinearLayout(tc).apply {
             orientation = LinearLayout.VERTICAL
@@ -180,11 +248,8 @@ class BolhaService : Service() {
             setPadding(m, m / 2, m, m)
             elevation = Ui.dp(this@BolhaService, 10).toFloat()
         }
-        caixa.addView(Ui.texto(tc, "O que você quer fazer?", 24f, negrito = true))
-        caixa.addView(Ui.botao(tc, "🎤  Ouvir") { fecharMenu(); iniciarOuvir() })
-        caixa.addView(Ui.botao(tc, "📄  Traduzir a tela") { emBreve("Traduzir a tela") })
-        caixa.addView(Ui.botao(tc, "✂️  Recortar um pedaço") { emBreve("Recortar um pedaço") })
-        caixa.addView(Ui.botao(tc, "🎬  Ver um vídeo") { emBreve("Ver um vídeo") })
+        caixa.addView(Ui.texto(tc, titulo, 24f, negrito = true))
+        itens.forEach { (rotulo, acao) -> caixa.addView(Ui.botao(tc, rotulo) { fecharMenu(); acao() }) }
         caixa.addView(Ui.botao(tc, "✖  Fechar", R.color.vermelho) { fecharMenu() })
 
         val lp = WindowManager.LayoutParams(
@@ -229,8 +294,19 @@ class BolhaService : Service() {
     private fun abrirApp() =
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
-    private fun iniciarOuvir() {
-        if (ouvinte != null) return
+    private var ouvinteInterno = false
+
+    private fun iniciarOuvirInterno() {
+        if (Captura.projecao != null) iniciarOuvir(interno = true)
+        else {
+            Voz.falar("O celular vai perguntar se pode gravar. Toque em Iniciar agora.")
+            pedirCaptura(Captura.OUVIR_INTERNO)
+        }
+    }
+
+    private fun iniciarOuvir(interno: Boolean) {
+        if (ouvinte != null) pararOuvir(resumo = false)
+        ouvinteInterno = interno
         if (!temMicrofone()) {
             Voz.falar("Preciso de permissão para usar o microfone. Abra o Anjo da Guarda.")
             abrirApp(); return
@@ -244,7 +320,7 @@ class BolhaService : Service() {
         mostrarPainel()
         atualizarResumo()
         frases.clear()
-        ouvinte = Ouvinte(this,
+        ouvinte = Ouvinte(this, interno,
             onEstado = { painelEstado?.text = it },
             onFrase = { ingles ->
                 val achados = Filtro.analisar(this, ingles)

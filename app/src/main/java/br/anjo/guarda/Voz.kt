@@ -34,10 +34,11 @@ object Voz {
         }
     }
 
-    fun falar(texto: String) {
+    /** naFila = true espera a fala anterior terminar em vez de cortá-la. */
+    fun falar(texto: String, naFila: Boolean = false) {
         if (!pronto) { pendente = texto; return }
         falando = true
-        tts?.speak(texto, TextToSpeech.QUEUE_FLUSH, null, "anjo")
+        tts?.speak(texto, if (naFila) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH, null, "anjo")
     }
 
     fun parar() { tts?.stop(); falando = false }

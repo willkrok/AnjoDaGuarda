@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.Gravity
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -85,6 +86,46 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var statusBaixa: TextView? = null
+    private var emPalavras = false
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (emPalavras) { emPalavras = false; desenhar() } else @Suppress("DEPRECATION") super.onBackPressed()
+    }
+
+    /** Acrescentar ou ignorar palavras, e testar uma frase. */
+    private fun telaPalavras(c: LinearLayout) {
+        c.addView(Ui.texto(this, "📝", 64f))
+        c.addView(Ui.texto(this, "Palavras vigiadas", 30f, negrito = true))
+        c.addView(Ui.texto(this, "Escreva uma palavra ou frase em inglês.", 22f))
+        val campo = EditText(this).apply {
+            textSize = 24f
+            hint = "ex.: stupid"
+            isSingleLine = true
+        }
+        c.addView(campo)
+        val resultado = Ui.texto(this, "", 22f, negrito = true)
+        c.addView(Ui.botao(this, "🔍  Testar") {
+            val a = Filtro.analisar(this, campo.text.toString())
+            resultado.text = if (a.isEmpty()) "🟢 Nada impróprio"
+            else "${Filtro.emoji(Filtro.nivel(a))} " + a.joinToString(", ") { it.termo }
+            Voz.falar(Filtro.aviso(a) ?: "Nada impróprio.")
+        })
+        c.addView(resultado)
+        c.addView(Ui.botao(this, "➕  Vigiar esta palavra", R.color.verde) {
+            Filtro.vigiar(this, campo.text.toString()); desenhar()
+        })
+        c.addView(Ui.botao(this, "➖  Não vigiar esta palavra", R.color.vermelho) {
+            Filtro.ignorar(this, campo.text.toString()); desenhar()
+        })
+        val mais = Filtro.adicionados(this)
+        val menos = Filtro.ignorados(this)
+        c.addView(Ui.texto(this, "Você acrescentou: " + (mais.sorted().joinToString(", ").ifEmpty { "nenhuma" }), 20f))
+        c.addView(Ui.texto(this, "Você mandou ignorar: " + (menos.sorted().joinToString(", ").ifEmpty { "nenhuma" }), 20f))
+        if (mais.isNotEmpty() || menos.isNotEmpty())
+            c.addView(Ui.botao(this, "↩  Desfazer minhas mudanças") { Filtro.desfazerMudancas(this); desenhar() })
+        c.addView(Ui.botao(this, "⬅  Voltar") { emPalavras = false; desenhar() })
+    }
 
     private fun baixarModelo() {
         if (!Modelo.pronto(this)) {
@@ -136,7 +177,11 @@ class MainActivity : AppCompatActivity() {
             val m = Ui.dp(this@MainActivity, 24)
             setPadding(m, m, m, m)
         }
-        if (idx >= 0) telaPasso(corpo, idx) else telaPronto(corpo)
+        when {
+            idx >= 0 -> telaPasso(corpo, idx)
+            emPalavras -> telaPalavras(corpo)
+            else -> telaPronto(corpo)
+        }
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(corpo) })
     }
 
@@ -184,6 +229,7 @@ class MainActivity : AppCompatActivity() {
                     "Arraste a bolha para mudar de lugar."
             )
         })
+        c.addView(Ui.botao(this, "📝  Palavras vigiadas") { emPalavras = true; desenhar() })
         c.addView(Ui.texto(this, "Versão ${BuildConfig.VERSION_NAME}", 16f))
     }
 }

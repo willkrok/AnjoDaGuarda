@@ -38,7 +38,7 @@ object Cerebro {
     private fun limpar(s: String) = s
         .replace(Regex("\\[[^\\]]*]"), "")
         .replace(Regex("\\([^)]*\\)"), "")
-        .replace(Regex("\\*[^*]*\\*"), "")
+        .replace(Regex("\\*[A-Za-z][A-Za-z ]{2,}\\*"), "") // *laughs*, mas mantém f***
         .trim()
 
     @Synchronized

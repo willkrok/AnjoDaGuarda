@@ -1,0 +1,458 @@
+# Lista de termos vigiados pelo Anjo da Guarda (inglês).
+# Formato: categoria|gravidade|termo  (gravidade 2 = vermelho, 1 = amarelo; * = aceita continuação)
+# Parte dos termos vem de: List of Dirty, Naughty, Obscene and Otherwise Bad Words (LDNOOBW),
+# https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words - licença CC BY 4.0.
+palavrao|2|son of a bitch
+palavrao|2|piss off
+palavrao|2|pissed off
+palavrao|2|screw you
+palavrao|2|fuck*
+palavrao|2|*fucker*
+palavrao|2|*fucking*
+palavrao|2|motherf*
+palavrao|2|fck*
+palavrao|2|fuk*
+palavrao|2|shit*
+palavrao|2|bullshit*
+palavrao|2|*shit
+palavrao|2|bitch*
+palavrao|2|asshole*
+palavrao|2|arsehole*
+palavrao|2|bastard*
+palavrao|2|cunt*
+palavrao|2|dickhead*
+palavrao|2|dick
+palavrao|2|prick*
+palavrao|2|wanker*
+palavrao|2|twat*
+palavrao|2|cocksucker*
+palavrao|2|dumbass*
+palavrao|2|jackass*
+palavrao|2|goddamn*
+palavrao|2|douche*
+palavrao|2|bollocks
+palavrao|2|wtf
+palavrao|2|stfu
+palavrao|1|damn*
+palavrao|1|dammit
+palavrao|1|hell
+palavrao|1|crap*
+palavrao|1|crappy
+palavrao|1|ass
+palavrao|1|arse
+palavrao|1|butt
+palavrao|1|bloody
+palavrao|1|bugger*
+palavrao|1|piss
+palavrao|1|pissed
+palavrao|1|freaking
+palavrao|1|frigging
+palavrao|1|frickin*
+palavrao|1|sucks
+palavrao|1|suck
+ofensa|2|nigger*
+ofensa|2|nigga*
+ofensa|2|fag
+ofensa|2|faggot*
+ofensa|2|retard*
+ofensa|2|kike*
+ofensa|2|spic
+ofensa|2|chink*
+ofensa|2|tranny*
+ofensa|2|dyke*
+ofensa|2|coon
+ofensa|1|idiot*
+ofensa|1|moron*
+ofensa|1|stupid
+ofensa|1|negro
+ofensa|1|loser
+sexual|2|blow job*
+sexual|2|hand job*
+sexual|2|porn*
+sexual|2|porno*
+sexual|2|pornography
+sexual|2|horny
+sexual|2|orgasm*
+sexual|2|masturbat*
+sexual|2|blowjob*
+sexual|2|handjob*
+sexual|2|boob*
+sexual|2|tits
+sexual|2|titty
+sexual|2|titties
+sexual|2|pussy*
+sexual|2|penis*
+sexual|2|vagina*
+sexual|2|dildo*
+sexual|2|hooker*
+sexual|2|whore*
+sexual|2|slut*
+sexual|2|erotic*
+sexual|2|xxx
+sexual|2|nsfw
+sexual|2|onlyfans
+sexual|2|cum
+sexual|2|cumming
+sexual|2|jizz*
+sexual|2|milf*
+sexual|2|nude*
+sexual|1|naked
+sexual|1|make love
+sexual|1|making out
+sexual|1|sex
+sexual|1|sexy
+sexual|1|sexual*
+sexual|1|stripper*
+sexual|1|condom*
+drogas|1|get high
+drogas|1|getting high
+drogas|1|weed
+drogas|1|marijuana
+drogas|1|cocaine
+drogas|1|heroin
+drogas|1|meth
+drogas|1|stoned
+drogas|1|drunk
+drogas|1|wasted
+sexual|2|2g1c
+sexual|2|2 girls 1 cup
+sexual|2|acrotomophilia
+sexual|2|alabama hot pocket
+sexual|2|alaskan pipeline
+sexual|2|anal
+sexual|2|anilingus
+sexual|2|anus
+sexual|2|apeshit
+sexual|2|assmunch
+sexual|2|auto erotic
+sexual|2|autoerotic
+sexual|2|babeland
+sexual|2|baby batter
+sexual|2|baby juice
+sexual|2|ball gag
+sexual|2|ball gravy
+sexual|2|ball kicking
+sexual|2|ball licking
+sexual|2|ball sack
+sexual|2|ball sucking
+sexual|2|bangbros
+sexual|2|bangbus
+sexual|2|bareback
+sexual|2|barely legal
+sexual|2|barenaked
+sexual|2|bastardo
+sexual|2|bastinado
+sexual|2|bbw
+sexual|2|bdsm
+sexual|2|beaner
+sexual|2|beaners
+sexual|2|beaver cleaver
+sexual|2|beaver lips
+sexual|2|beastiality
+sexual|2|bestiality
+sexual|2|big black
+sexual|2|big breasts
+sexual|2|big knockers
+sexual|2|big tits
+sexual|2|bimbos
+sexual|2|birdlock
+sexual|2|bitches
+sexual|2|black cock
+sexual|2|blonde action
+sexual|2|blonde on blonde action
+sexual|2|blow your load
+sexual|2|blue waffle
+sexual|2|blumpkin
+sexual|2|bondage
+sexual|2|boner
+sexual|2|boobs
+sexual|2|booty call
+sexual|2|brown showers
+sexual|2|brunette action
+sexual|2|bukkake
+sexual|2|bulldyke
+sexual|2|bullet vibe
+sexual|2|bung hole
+sexual|2|bunghole
+sexual|2|busty
+sexual|2|buttcheeks
+sexual|2|butthole
+sexual|2|camel toe
+sexual|2|camgirl
+sexual|2|camslut
+sexual|2|camwhore
+sexual|2|carpet muncher
+sexual|2|carpetmuncher
+sexual|2|chocolate rosebuds
+sexual|2|cialis
+sexual|2|circlejerk
+sexual|2|cleveland steamer
+sexual|2|clit
+sexual|2|clitoris
+sexual|2|clover clamps
+sexual|2|clusterfuck
+sexual|2|cock
+sexual|2|cocks
+sexual|2|coprolagnia
+sexual|2|coprophilia
+sexual|2|cornhole
+ofensa|2|coons
+sexual|2|creampie
+sexual|2|cumshot
+sexual|2|cumshots
+sexual|2|cunnilingus
+sexual|2|darkie
+sexual|2|date rape
+sexual|2|daterape
+sexual|2|deep throat
+sexual|2|deepthroat
+sexual|2|dendrophilia
+sexual|2|dingleberry
+sexual|2|dingleberries
+sexual|2|dirty pillows
+sexual|2|dirty sanchez
+sexual|2|doggie style
+sexual|2|doggiestyle
+sexual|2|doggy style
+sexual|2|doggystyle
+sexual|2|dog style
+sexual|2|dolcett
+sexual|2|domination
+sexual|2|dominatrix
+sexual|2|dommes
+sexual|2|donkey punch
+sexual|2|double dong
+sexual|2|double penetration
+sexual|2|dp action
+sexual|2|dry hump
+sexual|2|dvda
+sexual|2|eat my ass
+sexual|2|ecchi
+sexual|2|ejaculation
+sexual|2|erotism
+sexual|2|escort
+sexual|2|eunuch
+sexual|2|felch
+sexual|2|fellatio
+sexual|2|feltch
+sexual|2|female squirting
+sexual|2|femdom
+sexual|2|figging
+sexual|2|fingerbang
+sexual|2|fingering
+sexual|2|fisting
+sexual|2|foot fetish
+sexual|2|footjob
+sexual|2|frotting
+sexual|2|fuck buttons
+sexual|2|fuckin
+sexual|2|fucktards
+sexual|2|fudge packer
+sexual|2|fudgepacker
+sexual|2|futanari
+sexual|2|gangbang
+sexual|2|gang bang
+sexual|2|gay sex
+sexual|2|genitals
+sexual|2|giant cock
+sexual|2|girl on
+sexual|2|girl on top
+sexual|2|girls gone wild
+sexual|2|goatcx
+sexual|2|goatse
+sexual|2|god damn
+sexual|2|gokkun
+sexual|2|golden shower
+sexual|2|goodpoop
+sexual|2|goo girl
+sexual|2|goregasm
+sexual|2|grope
+sexual|2|group sex
+sexual|2|g-spot
+sexual|2|guro
+sexual|2|hard core
+sexual|2|hardcore
+sexual|2|hentai
+sexual|2|homoerotic
+sexual|2|honkey
+sexual|2|hot carl
+sexual|2|hot chick
+sexual|2|how to kill
+sexual|2|how to murder
+sexual|2|huge fat
+sexual|2|humping
+sexual|2|incest
+sexual|2|intercourse
+sexual|2|jack off
+sexual|2|jail bait
+sexual|2|jailbait
+sexual|2|jelly donut
+sexual|2|jerk off
+sexual|2|jigaboo
+sexual|2|jiggaboo
+sexual|2|jiggerboo
+sexual|2|juggs
+sexual|2|kinbaku
+sexual|2|kinkster
+sexual|2|kinky
+sexual|2|knobbing
+sexual|2|leather restraint
+sexual|2|leather straight jacket
+sexual|2|lemon party
+sexual|2|livesex
+sexual|2|lolita
+sexual|2|lovemaking
+sexual|2|make me come
+sexual|2|male squirting
+sexual|2|masturbate
+sexual|2|masturbating
+sexual|2|masturbation
+sexual|2|menage a trois
+sexual|2|missionary position
+sexual|2|motherfucker
+sexual|2|mound of venus
+sexual|2|mr hands
+sexual|2|muff diver
+sexual|2|muffdiving
+sexual|2|nambla
+sexual|2|nawashi
+sexual|2|neonazi
+sexual|2|nig nog
+sexual|2|nimphomania
+sexual|2|nipple
+sexual|2|nipples
+sexual|2|nsfw images
+sexual|2|nudity
+sexual|2|nutten
+sexual|2|nympho
+sexual|2|nymphomania
+sexual|2|octopussy
+sexual|2|omorashi
+sexual|2|one cup two girls
+sexual|2|one guy one jar
+sexual|2|orgy
+sexual|2|paedophile
+ofensa|2|paki
+sexual|2|panties
+sexual|2|panty
+sexual|2|pedobear
+sexual|2|pedophile
+sexual|2|pegging
+sexual|2|phone sex
+sexual|2|piece of shit
+ofensa|2|pikey
+sexual|2|pissing
+sexual|2|piss pig
+sexual|2|pisspig
+sexual|2|playboy
+sexual|2|pleasure chest
+sexual|2|pole smoker
+sexual|2|ponyplay
+ofensa|2|poof
+sexual|2|poon
+sexual|2|poontang
+sexual|2|punany
+sexual|2|poop chute
+sexual|2|poopchute
+sexual|2|prince albert piercing
+sexual|2|pthc
+sexual|2|pubes
+sexual|2|queaf
+sexual|2|queef
+sexual|2|quim
+sexual|2|raghead
+sexual|2|raging boner
+sexual|2|rape
+sexual|2|raping
+sexual|2|rapist
+sexual|2|rectum
+sexual|2|reverse cowgirl
+sexual|2|rimjob
+sexual|2|rimming
+sexual|2|rosy palm
+sexual|2|rosy palm and her 5 sisters
+sexual|2|rusty trombone
+sexual|2|sadism
+sexual|2|santorum
+sexual|2|scat
+sexual|2|schlong
+sexual|2|scissoring
+sexual|2|semen
+sexual|2|sexcam
+sexual|2|sexually
+sexual|2|sexuality
+sexual|2|shaved beaver
+sexual|2|shaved pussy
+sexual|2|shemale
+sexual|2|shibari
+sexual|2|shitblimp
+sexual|2|shitty
+sexual|2|shota
+sexual|2|shrimping
+sexual|2|skeet
+sexual|2|slanteye
+sexual|2|s&m
+sexual|2|smut
+sexual|2|snatch
+sexual|2|snowballing
+sexual|2|sodomize
+sexual|2|sodomy
+sexual|2|spastic
+sexual|2|splooge
+sexual|2|splooge moose
+sexual|2|spooge
+sexual|2|spread legs
+sexual|2|spunk
+sexual|2|strap on
+sexual|2|strapon
+sexual|2|strappado
+sexual|2|strip club
+sexual|2|style doggy
+sexual|2|suicide girls
+sexual|2|sultry women
+sexual|2|swastika
+sexual|2|swinger
+sexual|2|tainted love
+sexual|2|taste my
+sexual|2|tea bagging
+sexual|2|threesome
+sexual|2|throating
+sexual|2|thumbzilla
+sexual|2|tied up
+sexual|2|tight white
+sexual|2|tit
+sexual|2|tongue in a
+sexual|2|topless
+sexual|2|tosser
+sexual|2|towelhead
+sexual|2|tribadism
+sexual|2|tub girl
+sexual|2|tubgirl
+sexual|2|tushy
+sexual|2|twink
+sexual|2|twinkie
+sexual|2|two girls one cup
+sexual|2|undressing
+sexual|2|upskirt
+sexual|2|urethra play
+sexual|2|urophilia
+sexual|2|venus mound
+sexual|2|viagra
+sexual|2|vibrator
+sexual|2|violet wand
+sexual|2|vorarephilia
+sexual|2|voyeur
+sexual|2|voyeurweb
+sexual|2|voyuer
+sexual|2|vulva
+sexual|2|wank
+sexual|2|wetback
+sexual|2|wet dream
+sexual|2|white power
+sexual|2|worldsex
+sexual|2|wrapping men
+sexual|2|wrinkled starfish
+sexual|2|yaoi
+sexual|2|yellow showers
+sexual|2|yiffy
+sexual|2|zoophilia

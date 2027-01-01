@@ -68,7 +68,7 @@ class BolhaService : Service() {
 
     override fun onDestroy() {
         rodando = false
-        pararOuvir()
+        pararOuvir(resumo = false)
         fecharMenu()
         bolha?.let { runCatching { wm.removeView(it) } }
         bolha = null
@@ -214,6 +214,11 @@ class BolhaService : Service() {
     private var painel: View? = null
     private var painelEstado: TextView? = null
     private var painelTexto: TextView? = null
+    private var painelResumo: TextView? = null
+    private val todosAchados = ArrayList<Achado>()
+    private var contaAchados = 0
+    private var piorNivel = 0
+    private var ultimoAviso = 0L
     private val frases = ArrayDeque<String>()
     private var lerEmVoz = false
     private fun textoLer() = if (lerEmVoz) "🔊  Lendo em voz alta: SIM" else "🔇  Lendo em voz alta: NÃO"
@@ -235,29 +240,69 @@ class BolhaService : Service() {
             abrirApp(); return
         }
         lerEmVoz = prefs.getBoolean("lerEmVoz", false)
+        todosAchados.clear(); contaAchados = 0; piorNivel = 0; ultimoAviso = 0
         mostrarPainel()
+        atualizarResumo()
         frases.clear()
         ouvinte = Ouvinte(this,
             onEstado = { painelEstado?.text = it },
             onFrase = { ingles ->
+                val achados = Filtro.analisar(this, ingles)
+                val nivel = Filtro.nivel(achados)
+                achados.forEach { a -> if (todosAchados.none { it.termo == a.termo }) todosAchados += a }
+                if (nivel > 0) { contaAchados += achados.size; piorNivel = maxOf(piorNivel, nivel) }
+                atualizarResumo()
+                val aviso = Filtro.aviso(achados)
+                val agora = System.currentTimeMillis()
+                // avisa no máximo a cada 6 s, para não ficar repetindo
+                if (aviso != null && agora - ultimoAviso > 6000) { ultimoAviso = agora; Voz.falar(aviso) }
                 Tradutor.traduzir(ingles) { pt ->
-                    frases.addLast("🇧🇷 ${pt ?: "(sem tradução)"}\n🇺🇸 $ingles")
+                    frases.addLast("${Filtro.emoji(nivel)} 🇧🇷 ${pt ?: "(sem tradução)"}\n🇺🇸 $ingles")
                     while (frases.size > 3) frases.removeFirst()
                     painelTexto?.text = frases.joinToString("\n\n")
-                    if (lerEmVoz && pt != null) Voz.falar(pt)
+                    if (lerEmVoz && pt != null) Voz.falar(pt, naFila = true)
                 }
             }
         ).also { it.iniciar() }
     }
 
-    private fun pararOuvir() {
+    private fun atualizarResumo() {
+        painelResumo?.text = when (piorNivel) {
+            0 -> "🟢 Nada impróprio até agora"
+            else -> "${Filtro.emoji(piorNivel)} $contaAchados aviso(s): " +
+                todosAchados.take(5).joinToString(", ") { it.termo }
+        }
+        painelResumo?.setTextColor(ContextCompat.getColor(this,
+            when (piorNivel) { 2 -> R.color.vermelho; 1 -> R.color.texto; else -> R.color.verde }))
+    }
+
+    /** Fala o resumo do que foi ouvido quando a pessoa para. */
+    private fun falarResumo() {
+        val cats = todosAchados.groupBy { it.categoria }
+        val partes = listOfNotNull(
+            cats["palavrao"]?.let { "palavrão" },
+            cats["sexual"]?.let { "conteúdo adulto" },
+            cats["ofensa"]?.let { "ofensa" },
+            cats["drogas"]?.let { "fala de drogas" },
+        )
+        Voz.falar(
+            when (piorNivel) {
+                0 -> "Resumo: tudo limpo. Não ouvi nada impróprio."
+                2 -> "Resumo: cuidado. Ouvi ${partes.joinToString(" e ")}."
+                else -> "Resumo: atenção. Ouvi ${partes.joinToString(" e ")}, mas leve."
+            }
+        )
+    }
+
+    private fun pararOuvir(resumo: Boolean = true) {
+        if (ouvinte != null && resumo) falarResumo()
         ouvinte?.parar()
         ouvinte = null
         painel?.let { runCatching { wm.removeView(it) } }
-        painel = null; painelEstado = null; painelTexto = null
+        painel = null; painelEstado = null; painelTexto = null; painelResumo = null
     }
 
-    /** Cartão no alto da tela com o que foi ouvido (em inglês por enquanto) e o botão Parar. */
+    /** Cartão no alto da tela: resumo 🟢🟡🔴, frases em PT/EN, ler em voz alta e Parar. */
     private fun mostrarPainel() {
         val m = Ui.dp(this, 16)
         val caixa = LinearLayout(tc).apply {
@@ -267,6 +312,7 @@ class BolhaService : Service() {
             elevation = Ui.dp(this@BolhaService, 10).toFloat()
         }
         painelEstado = Ui.texto(tc, "🎤 Preparando…", 22f, negrito = true).also { caixa.addView(it) }
+        painelResumo = Ui.texto(tc, "", 22f, negrito = true).also { caixa.addView(it) }
         painelTexto = Ui.texto(tc, "Fale ou toque algo em inglês perto do celular.", 22f, centro = false).apply {
             maxLines = 8
         }.also { caixa.addView(it) }

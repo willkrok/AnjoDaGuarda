@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
+import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -37,6 +38,8 @@ class BolhaService : Service() {
     private var bolha: TextView? = null
     private var menu: View? = null
     private lateinit var lpBolha: WindowManager.LayoutParams
+    // Os botões Material precisam do tema do app; o Service não tem tema próprio (causava a falha ao abrir o menu).
+    private val tc by lazy { ContextThemeWrapper(this, R.style.Tema) }
     private val prefs by lazy { getSharedPreferences("bolha", Context.MODE_PRIVATE) }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -168,18 +171,18 @@ class BolhaService : Service() {
     @SuppressLint("ClickableViewAccessibility")
     private fun abrirMenu() {
         val m = Ui.dp(this, 20)
-        val caixa = LinearLayout(this).apply {
+        val caixa = LinearLayout(tc).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.menu_fundo)
             setPadding(m, m / 2, m, m)
             elevation = Ui.dp(this@BolhaService, 10).toFloat()
         }
-        caixa.addView(Ui.texto(this, "O que você quer fazer?", 24f, negrito = true))
-        caixa.addView(Ui.botao(this, "🎤  Ouvir") { emBreve("Ouvir") })
-        caixa.addView(Ui.botao(this, "📄  Traduzir a tela") { emBreve("Traduzir a tela") })
-        caixa.addView(Ui.botao(this, "✂️  Recortar um pedaço") { emBreve("Recortar um pedaço") })
-        caixa.addView(Ui.botao(this, "🎬  Ver um vídeo") { emBreve("Ver um vídeo") })
-        caixa.addView(Ui.botao(this, "✖  Fechar", R.color.vermelho) { fecharMenu() })
+        caixa.addView(Ui.texto(tc, "O que você quer fazer?", 24f, negrito = true))
+        caixa.addView(Ui.botao(tc, "🎤  Ouvir") { emBreve("Ouvir") })
+        caixa.addView(Ui.botao(tc, "📄  Traduzir a tela") { emBreve("Traduzir a tela") })
+        caixa.addView(Ui.botao(tc, "✂️  Recortar um pedaço") { emBreve("Recortar um pedaço") })
+        caixa.addView(Ui.botao(tc, "🎬  Ver um vídeo") { emBreve("Ver um vídeo") })
+        caixa.addView(Ui.botao(tc, "✖  Fechar", R.color.vermelho) { fecharMenu() })
 
         val lp = WindowManager.LayoutParams(
             (resources.displayMetrics.widthPixels * 0.88).toInt(),
